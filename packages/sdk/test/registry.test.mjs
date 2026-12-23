@@ -335,3 +335,147 @@ test('two creators writing the same shared key are serialized by the queue', asy
   await Promise.all([first, second])
   assert.deepEqual(events, ['alpha:start', 'alpha:end', 'beta:start'])
 })
+
+test('a descriptor host routes that Creator tools, events and logs; others stay on the registry host', async () => {
+  const registrySide = createFakeHost()
+  const creatorSide = createFakeHost()
+  const registry = new CreatorRegistry({ host: registrySide.host })
+
+  registry.register({
+    manifest: manifest({ id: 'dsh.example.alpha' }),
+    host: creatorSide.host,
+    activate: async ctx => {
+      await ctx.tools.register({ name: 'echo' })
+      ctx.on('agent/pre-step', () => {})
+      ctx.log('info', 'from alpha')
+    },
+  })
+  registry.register({
+    manifest: manifest({ id: 'dsh.example.beta' }),
+    activate: async ctx => {
+      await ctx.tools.register({ name: 'echo' })
+      ctx.log('info', 'from beta')
+    },
+  })
+  await registry.activateAll()
+
+  assert.deepEqual([...creatorSide.tools.keys()], ['dsh.example.alpha.echo'])
+  assert.deepEqual([...registrySide.tools.keys()], ['dsh.example.beta.echo'])
+  assert.equal(creatorSide.listeners.get('agent/pre-step').length, 1)
+  assert.equal(registrySide.listeners.get('agent/pre-step'), undefined)
+  assert.match(creatorSide.logs.map(l => l.creatorId).join(','), /^dsh\.example\.alpha$/)
+  assert.match(registrySide.logs.map(l => l.creatorId).join(','), /^dsh\.example\.beta$/)
+
+  await registry.disposeAll()
+  assert.equal(creatorSide.tools.size, 0)
+  assert.equal(registrySide.tools.size, 0)
+  assert.equal(creatorSide.listeners.get('agent/pre-step').length, 0)
+})
+
+test('capabilities for a Creator come from its own host, not the registry host', async () => {
+  const registrySide = createFakeHost()
+  const creatorSide = createFakeHost({
+    capabilities: ['tools', 'resources', 'config'], // no events
+  })
+  const registry = new CreatorRegistry({ host: registrySide.host })
+
+  registry.register({
+    manifest: manifest({ id: 'dsh.example.alpha' }),
+    host: creatorSide.host,
+    activate: async () => {
+      throw new Error('must not activate')
+    },
+  })
+  registry.register({
+    manifest: manifest({ id: 'dsh.example.beta' }),
+    activate: () => {},
+  })
+  await registry.activateAll()
+
+  const alpha = registry.get('dsh.example.alpha')
+  assert.equal(alpha.status, 'failed')
+  assert.equal(alpha.error.code, 'CAPABILITY_UNAVAILABLE')
+  assert.match(alpha.error.message, /events/)
+  assert.equal(registry.get('dsh.example.beta').status, 'active')
+})
+
+test('unregister deactivates an active Creator, removes it, and frees its id for re-registration', async () => {
+  const { host, tools } = createFakeHost()
+  const registry = new CreatorRegistry({ host })
+  let deactivations = 0
+  const activate = async ctx => {
+    await ctx.tools.register({ name: 'echo' })
+    return {
+      deactivate() {
+        deactivations += 1
+      },
+    }
+  }
+  registry.register({ manifest: manifest(), activate })
+  await registry.activateAll()
+  assert.equal(registry.get('dsh.example.alpha').status, 'active')
+
+  await registry.unregister('dsh.example.alpha')
+  assert.equal(deactivations, 1)
+  assert.equal(tools.size, 0)
+  assert.equal(registry.get('dsh.example.alpha'), undefined)
+  assert.equal(registry.list().length, 0)
+
+  // the id is free again
+  assert.equal(registry.register({ manifest: manifest(), activate }).ok, true)
+  await registry.activateAll()
+  assert.equal(registry.get('dsh.example.alpha').status, 'active')
+  await registry.disposeAll()
+})
+
+test('unregister is a no-op for an unknown id and teardown still runs once', async () => {
+  const { host, tools } = createFakeHost()
+  const registry = new CreatorRegistry({ host })
+  await registry.unregister('dsh.example.unknown')
+
+  let deactivations = 0
+  registry.register({
+    manifest: manifest(),
+    activate: async ctx => {
+      await ctx.tools.register({ name: 'echo' })
+      return { deactivate: () => { deactivations += 1 } }
+    },
+  })
+  await registry.activateAll()
+  await registry.unregister('dsh.example.alpha')
+  await registry.unregister('dsh.example.alpha')
+  await registry.disposeAll()
+  assert.equal(deactivations, 1)
+  assert.equal(tools.size, 0)
+})
+
+test('unregister while activating tears the Creator down once activation settles', async () => {
+  const { host, tools } = createFakeHost()
+  const registry = new CreatorRegistry({ host })
+  let release
+  const gate = new Promise(resolve => {
+    release = resolve
+  })
+  let deactivations = 0
+
+  registry.register({
+    manifest: manifest(),
+    activate: async ctx => {
+      await gate
+      await ctx.tools.register({ name: 'echo' })
+      return { deactivate: () => { deactivations += 1 } }
+    },
+  })
+  const activation = registry.activateAll()
+  await sleep(2)
+  assert.equal(registry.get('dsh.example.alpha').status, 'activating')
+
+  await registry.unregister('dsh.example.alpha')
+  assert.equal(registry.get('dsh.example.alpha'), undefined)
+  release()
+  await activation
+
+  assert.equal(deactivations, 1)
+  assert.equal(tools.size, 0)
+  assert.equal(registry.list().length, 0)
+})

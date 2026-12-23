@@ -18,11 +18,20 @@ export type CreatorStatus = 'discovered' | 'activating' | 'active' | 'failed' | 
 export interface CreatorDescriptor {
   readonly manifest: CreatorManifest
   readonly activate: ActivateFn
+  /**
+   * Per-Creator host endpoints (capabilities, tools, events, log, getService,
+   * config). Omit to use the registry-wide host. A factory mounted at Host
+   * level passes this so each Creator's tools and events stay in that
+   * Creator's own Cordis scope while the queue and registry are shared.
+   */
+  readonly host?: HostServices
 }
 
 export interface CreatorEntry {
   readonly manifest: CreatorManifest
   readonly activate: ActivateFn
+  /** Host endpoints bound to this entry (the registry host when none was given). */
+  readonly host: HostServices
   status: CreatorStatus
   /** Last failure (activation, deactivation, cleanup). */
   error?: unknown
@@ -65,13 +74,14 @@ function compareForActivation(a: CreatorEntry, b: CreatorEntry): number {
  */
 export class CreatorRegistry {
   readonly queue: ResourceQueue
-  private readonly host: HostServices
+  /** Host used by entries whose descriptor did not carry its own. */
+  private readonly fallbackHost: HostServices
   private readonly entries = new Map<string, CreatorEntry>()
   private readonly activeOrder: string[] = []
   private activationCounter = 0
 
   constructor(options: CreatorRegistryOptions) {
-    this.host = options.host
+    this.fallbackHost = options.host
     this.queue = options.queue ?? new ResourceQueue()
   }
 
@@ -91,7 +101,12 @@ export class CreatorRegistry {
     if (existing !== undefined) {
       return { ok: false, entry: existing, errors: [`creator id "${id}" is already registered`] }
     }
-    const entry: CreatorEntry = { manifest, activate: descriptor.activate, status: 'discovered' }
+    const entry: CreatorEntry = {
+      manifest,
+      activate: descriptor.activate,
+      host: descriptor.host ?? this.fallbackHost,
+      status: 'discovered',
+    }
     this.entries.set(id, entry)
     return { ok: true, entry, errors: [] }
   }
@@ -127,7 +142,8 @@ export class CreatorRegistry {
   private async activateEntry(entry: CreatorEntry): Promise<void> {
     if (entry.status !== 'discovered') return
     const manifest = entry.manifest
-    const missing = manifest.requires.filter(capability => !this.host.capabilities.has(capability))
+    const host = entry.host
+    const missing = manifest.requires.filter(capability => !host.capabilities.has(capability))
     if (missing.length > 0) {
       entry.status = 'failed'
       entry.error = new FactoryError(
@@ -139,13 +155,18 @@ export class CreatorRegistry {
 
     entry.status = 'activating'
     try {
-      const rawConfig = this.host.config(manifest.id)
+      const rawConfig = host.config(manifest.id)
       const config = manifest.configSchema(rawConfig) as CreatorConfig
-      const context = createCreatorContext(manifest, { queue: this.queue, host: this.host, config })
+      const context = createCreatorContext(manifest, { queue: this.queue, host, config })
       entry.context = context
       const result = await entry.activate(context.ctx, config)
       entry.handle = result ?? undefined
       entry.status = 'active'
+      if (this.entries.get(manifest.id) !== entry) {
+        // Unregistered while activation was in flight: never publish it as active.
+        await this.teardown(entry)
+        return
+      }
       entry.activationOrder = this.activationCounter++
       this.activeOrder.push(manifest.id)
     } catch (error) {
@@ -158,7 +179,7 @@ export class CreatorRegistry {
         try {
           await context.dispose()
         } catch (cleanupError) {
-          this.host.log(manifest.id, 'error', 'context cleanup after failed activation threw', cleanupError)
+          host.log(manifest.id, 'error', 'context cleanup after failed activation threw', cleanupError)
         }
       }
     }
@@ -169,6 +190,18 @@ export class CreatorRegistry {
     const entry = this.entries.get(id)
     if (entry === undefined || entry.status !== 'active') return
     await this.teardown(entry)
+  }
+
+  /**
+   * Deactivate a Creator (when active) and forget it, so the same id can
+   * register again. Unknown ids are a no-op. A Creator still activating is
+   * torn down as soon as its activation settles instead of becoming active.
+   */
+  async unregister(id: string): Promise<void> {
+    const entry = this.entries.get(id)
+    if (entry === undefined) return
+    this.entries.delete(id)
+    if (entry.status === 'active') await this.teardown(entry)
   }
 
   /** Deactivate every active Creator in reverse activation order. Idempotent. */
@@ -188,7 +221,7 @@ export class CreatorRegistry {
         await handle.deactivate()
       } catch (error) {
         entry.error = error
-        this.host.log(entry.manifest.id, 'error', 'creator deactivate threw', error)
+        entry.host.log(entry.manifest.id, 'error', 'creator deactivate threw', error)
       }
     }
     const context = entry.context
@@ -197,9 +230,11 @@ export class CreatorRegistry {
       try {
         await context.dispose()
       } catch (error) {
-        this.host.log(entry.manifest.id, 'error', 'creator context cleanup threw', error)
+        entry.host.log(entry.manifest.id, 'error', 'creator context cleanup threw', error)
       }
     }
     entry.status = 'disposed'
+    const orderIndex = this.activeOrder.lastIndexOf(entry.manifest.id)
+    if (orderIndex >= 0) this.activeOrder.splice(orderIndex, 1)
   }
 }
