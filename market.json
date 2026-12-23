@@ -1,0 +1,7 @@
+{
+  "category": "dev",
+  "description": {
+    "en": "Contract and orchestration host for DSH Creator plugins: creators are declared by a versioned manifest, activated under a controlled lifecycle, isolated by creatorId, and scheduled through a per-resource read/write queue, while third-party creators depend only on the standalone contract package.",
+    "zh": "DSH Creator 插件的契约与编排宿主：Creator 以带版本的 manifest 声明，在受控生命周期下激活，按 creatorId 隔离并以按资源分桶的读写队列调度；第三方 Creator 只需依赖独立发布的契约包。"
+  }
+}
