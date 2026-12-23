@@ -8,7 +8,7 @@ import {
   qualifyKey,
   sharedKeyName,
   validateManifest,
-} from '../dist/index.js'
+} from '../dist/contract/index.js'
 
 function manifest(overrides = {}) {
   return {

@@ -3,8 +3,8 @@
  *
  * This package is types + pure functions only: no DSH runtime import, no
  * `dsh.bundle`, no state. A third-party Creator depends on it for the shape of
- * its manifest and the context it is given; `@morning-start/dsh-factory-core`
- * implements that context.
+ * its manifest and the context it is given; the orchestration core in this
+ * same package implements that context.
  */
 
 /** Protocol version spoken by this package. Major must match the host's. */

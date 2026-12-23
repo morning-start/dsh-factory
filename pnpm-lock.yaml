@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@morning-start/dsh-factory-sdk':
+        specifier: workspace:^
+        version: link:packages/sdk
     devDependencies:
       '@types/node':
         specifier: ^26.6.12
@@ -15,13 +19,7 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
-  packages/contract: {}
-
-  packages/core:
-    dependencies:
-      '@morning-start/dsh-factory-contract':
-        specifier: workspace:*
-        version: link:../contract
+  packages/sdk: {}
 
 packages:
 

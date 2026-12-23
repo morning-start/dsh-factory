@@ -1,7 +1,7 @@
-# 02 · 队列与生命周期（@morning-start/dsh-factory-core）
+# 02 · 队列、生命周期与双路径（@morning-start/dsh-factory-sdk）
 
-core 不 import Cordis/DSH。它与 DSH 的全部耦合都经由 `HostServices` 适配器，
-所以状态机与队列可以先在纯 Node 下用假宿主完整测试。
+SDK 里的 core 与 `./contract` 同属一个包。core 不 import Cordis/DSH 运行时，
+它与 DSH 的耦合经由 `HostServices` 适配器，所以状态机与队列可以在纯 Node 下用假宿主完整测试。
 
 ## 1. ResourceQueue
 
@@ -70,7 +70,42 @@ register() ──▶ discovered ──activateEntry()──▶ activating ──
 - **dispose**：幂等；同步逐个调用工具 disposer、事件 disposer（不排队，避免卡在业务队列后面）；
   清理抛错只 `host.log(..., 'error', ...)` 不中断。
 
-## 4. HostServices 适配（DSH 侧，下一批实现）
+## 4. 双路径：defineCreatorPlugin（托管 / 本地降级）
+
+SDK 根入口导出：
+
+```ts
+function defineCreatorPlugin(
+  manifest: CreatorManifest,
+  activate: ActivateFn,
+  options?: { fallback?: boolean }, // default true
+): { name: string; Config: CreatorManifest['configSchema']; apply(ctx, config?): Promise<void> }
+```
+
+Creator 作者只写 `defineCreatorPlugin(creatorManifest, activate)` 并导出返回的三面。
+`apply` 内部（见 `src/dsh/plugin.ts`）：
+
+1. `const factory = asFactoryService(ctx.get('dsh-factory'))` —— 结构检查，只要有 `register` 函数即认为是 factory 服务。
+2. **有 factory（托管模式）**：`factory.register({ manifest, activate, config })`，并用
+   `ctx.effect(() => disposer)` 在插件卸载时注销。激活、共享队列、Registry 和 CreatorContext 全部由 factory 提供。
+   ```ts
+   interface FactoryService {
+     readonly contractVersion: string
+     register(registration: { manifest; activate; config? }): () => void | Promise<void>
+   }
+   ```
+3. **无 factory（本地降级）**：`createLocalHostServices(ctx, manifest, config)` 把当前 Cordis ctx 适配成
+   `HostServices`；`new CreatorRegistry({ host })`（自带本地 `ResourceQueue`）；`register` →
+   `ctx.effect(() => () => registry.disposeAll())` → `await registry.activateAll()`。激活失败通过
+   `ctx.logger` 报错。适配器按 ctx 实际有的服务推导能力：`tools`（`ctx.get('tools')?.register` 可用）、
+   `events`（`ctx.on` 存在），以及总是有的 `resources` / `services` / `config`；tools / events / 日志 / getService
+   分别转交 `ctx.get('tools').register`、`ctx.on`、`ctx.logger`、`ctx.get`。
+4. `options.fallback === false` 且无 factory：warn 并跳过（强依赖 factory 的 Creator 用）。
+
+**边界**：本地降级只保证**这个 Creator 自己**的编排（自己的队列、能力检查、生命周期）；
+没有跨 Creator 的共享队列与统一 Registry、统一激活顺序。跨 Creator 协调必须以 `dsh-factory` 宿主存在为前提。
+
+## 5. HostServices 适配（DSH 侧）
 
 ```ts
 interface HostServices {
@@ -83,6 +118,10 @@ interface HostServices {
 }
 ```
 
+本地降级用的适配器已实现：`src/dsh/host-services.ts` 的 `createLocalHostServices`。
+factory 宿主侧的服务实现（共享 Registry + Queue、`dsh-factory` 服务、托管注册）在批次 3 完成，
+但它复用同一个 `HostServices` 形状与同一份 core。
+
 已在本机 DSH 安装包源码里核过的事实（供下一批接线使用）：
 
 - `ctx.get(name)` 可不经 inject 读取服务，不存在返回 `undefined`；`ctx.provide(name, value)` 返回注销函数，
@@ -92,15 +131,16 @@ interface HostServices {
 
 由此得到的设计约束 / 待办：
 
-1. **发现不能照抄文档里"每个 Creator `ctx.provide('creator', ...)`"** —— Cordis 同名服务在同一作用域只能有一份。
-   待验证的替代方案：每个 Creator 用唯一服务名（如 `dsh-factory:creator:<id>`）provide 自己的 `{ manifest, activate }`，
-   Host 插件启动时扫描 `ctx.reflect.store` / 用 Host 侧注册表汇总；或 Creator 在 `ctx.get('dsh-factory')` 存在时直接 `register()`。
-   两条路径（factory 先到 / creator 先到）都要成立，具体形态在批次 3 落地前先做 spike 定案。
-2. Host 适配器的 `capabilities` 由可用服务决定（例如有 `ctx.tools` 才有 `tools` 能力）；
-   `events.on` 的 disposer 来自 `ctx.on`；`tools.register` 转交 `ctx.tools.register`。
-3. Creator 的配置分区由 Host 读取 profile 配置后按 creatorId 取出交给 `host.config(id)`；细节见批次 3。
+1. **文档原方案"每个 Creator `ctx.provide('creator', ...)`"已废弃**（Cordis 同名服务在同一作用域只能有一份）。
+   现行方案：`defineCreatorPlugin` 在 apply 时 `ctx.get('dsh-factory')` → 有则 `factory.register`，无则本地降级。
+2. **仍未解决：factory 晚于 Creator 加载**。Creator 的 `apply` 先跑时会走本地降级；之后 factory 出现不会自动升级到托管。
+   批次 3 做 spike 定案：用 Cordis 的 `ctx.inject(['dsh-factory'], …)` / 服务事件在 factory 到达时从本地切换到托管
+   （并考虑 factory 卸载时是否切回）；在此之前这是一个已知限制。
+3. Host 宿主侧的 `HostServices`：`capabilities` 由宿主实际可用的服务决定；`events.on` 的 disposer 来自 `ctx.on`；
+   `tools.register` 转交 `ctx.tools.register`。托管 `factory.register` 收到 Creator 传来的 `config`，按 creatorId 分区保存，
+   由 `host.config(id)` 取出交给 `CreatorRegistry` 做 `configSchema` 校验。
 
-## 5. 错误码
+## 6. 错误码
 
 `FactoryError.code` 封闭集：
 
@@ -115,7 +155,7 @@ interface HostServices {
 | `TOOL_NOT_REGISTERED` | 注销未注册的裸工具名 |
 | `HOST_CONTRACT` | 宿主事件总线既没有返回 disposer 也没有 `off` |
 
-## 6. 测试
+## 7. 测试
 
-`packages/core/test/`：queue 8 项 + registry/context 16 项（`node --test`）。
-测试使用 `helpers.mjs` 的内存假宿主（工具 Map、监听器 Map、日志数组、可配置 capabilities/config/services），不启动 DSH。
+`packages/sdk/test/`：契约 12（manifest 6 + testing 6）+ 编排 24（queue 8 + registry/context 16）+
+双路径插件 5 = 41 项（`node --test`）。测试使用内存假宿主/假 Cordis ctx，不启动 DSH。

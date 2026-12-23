@@ -1,6 +1,6 @@
 /**
  * Closed set of error codes thrown by the orchestration core.
- * Contract-level (manifest/key) errors come from @morning-start/dsh-factory-contract.
+ * Contract-level (manifest/key) errors come from the `./contract` subpath of this package.
  */
 export type CoreErrorCode =
   | 'QUEUE_TIMEOUT'

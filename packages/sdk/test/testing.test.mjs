@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CONTRACT_VERSION } from '../dist/index.js'
+import { CONTRACT_VERSION } from '../dist/contract/index.js'
 import { createMockContext, validateManifest } from '../dist/testing.js'
 
 function manifest(overrides = {}) {

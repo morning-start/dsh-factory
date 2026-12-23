@@ -1,4 +1,4 @@
-import { CONTRACT_VERSION } from '@morning-start/dsh-factory-contract'
+import { CONTRACT_VERSION } from '../dist/contract/index.js'
 
 export function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))

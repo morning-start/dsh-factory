@@ -4,7 +4,7 @@ import {
   type CreatorConfig,
   type CreatorHandle,
   type CreatorManifest,
-} from '@morning-start/dsh-factory-contract'
+} from '../contract/index.js'
 import {
   createCreatorContext,
   type CreatorContextHandle,

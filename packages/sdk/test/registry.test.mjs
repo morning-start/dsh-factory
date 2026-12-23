@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CONTRACT_VERSION } from '@morning-start/dsh-factory-contract'
+import { CONTRACT_VERSION } from '../dist/contract/index.js'
 import { CreatorRegistry } from '../dist/index.js'
 import { createFakeHost, manifest, sleep } from './helpers.mjs'
 

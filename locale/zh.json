@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DSH 工厂",
-    "description": "DSH Creator 插件的契约与编排宿主：Creator 以带版本的 manifest 声明，在受控生命周期下激活，按 creatorId 隔离并以按资源分桶的读写队列调度；第三方 Creator 只需依赖独立发布的契约包。装上后即提供 factory 服务，供 Creator 插件注册接入。"
+    "description": "DSH Creator 插件的契约与编排宿主：Creator 以带版本的 manifest 声明，在受控生命周期下激活，按 creatorId 隔离并以按资源分桶的读写队列调度。第三方 Creator 只需依赖 SDK 包——装了本插件就复用这里的共享队列与注册表，没装时由 SDK 在本地起编排。装上后即提供 factory 服务，供 Creator 插件注册接入。"
   }
 }

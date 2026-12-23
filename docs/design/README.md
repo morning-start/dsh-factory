@@ -1,57 +1,80 @@
 # DSH Factory 基本设计
 
-依据 2026-12-23 的《多Creator契约设计》，把设计收敛成当前可落地的第一版：
-两个可独立发布的库包（contract / core）+ 一个可安装的 DSH Host 插件（根包）。
+依据 2026-12-23 的《多Creator契约设计》，收敛成当前落地的形态：
+**一个 SDK 包**（契约 + 编排核心 + 托管/降级胶水）加一个可安装的 DSH Host 插件（根 bundle）。
 
 ## 目标
 
-**北极星**：第三方 Creator 只依赖契约包，就能被装了 factory 的 DSH 发现、校验、
-按优先级激活，并在同一资源上排队执行；没有装 factory 时，它仍能当普通 DSH 插件使用。
+**北极星**：第三方 Creator 只依赖一个 SDK 包，写一次业务代码（manifest + activate），
+就能在装了 factory 的 DSH 里被自动接管、共享队列与 Registry；没装 factory 时由 SDK
+自己在本地起编排照常运行。Creator 作者不需要判断用户装没装 factory。
 
-角色与边界：
+## 角色与边界
 
-| 角色 | 是谁 | 入口 | 能做什么 | 不能做什么 |
+| 角色 | 是什么 | 入口 | 能做什么 | 不能做什么 |
 |---|---|---|---|---|
-| Factory 用户 | 装插件的人 | `dsh plugin install` / Plugin Manager | 安装/卸载 bundle；通过配置启用 Creator | 不需要写 Creator 代码 |
-| Creator 作者 | 第三方或自己 | 依赖 contract 包 | 声明 `creatorManifest`、实现 `activate`、只通过 `CreatorContext` 操作资源 | 拿不到 Cordis `Context`、队列实例、其他 Creator 的配置或命名空间 |
-| Host 插件 | 根包 `@morning-start/dsh-factory` | DSH Host 行 `dsh-factory` | 发现/注册、校验、排序、激活、逆序回收；把 DSH 能力适配成 `HostServices` | 不直接实现队列与状态机（在 core 里） |
-| Core | `@morning-start/dsh-factory-core` | 被 Host 插件 import | ResourceQueue、CreatorRegistry、CreatorContext 工厂 | 不 import Cordis/DSH；不启动进程、不写磁盘 |
+| Factory 用户 | 装插件的人 | `dsh plugin install` / Plugin Manager | 安装/卸载 bundle | 不需要写 Creator 代码 |
+| Creator 作者 | 第三方或自己 | 依赖 SDK 包 | 声明 `creatorManifest`、实现 `activate`、用 `defineCreatorPlugin` 导出插件；只通过 `CreatorContext` 操作资源 | 拿不到 Cordis `Context`、队列实例、其他 Creator 的配置或命名空间 |
+| SDK | `@morning-start/dsh-factory-sdk` | Creator 与 Host 插件共同依赖 | `./contract` 协议（类型 + 校验 + testing 规则）；`./core` 编排（ResourceQueue、CreatorRegistry、Context 工厂）；`defineCreatorPlugin` 运行时自动选托管或本地降级 | 不自己激活；不 import Cordis 运行时 |
+| Host 插件 | 根包 `@morning-start/dsh-factory` | DSH Host 行 `dsh-factory` | 提供 `dsh-factory` 服务（共享 Registry + Queue + HostServices 适配）；发现/注册 Creator | 不重复实现队列与状态机（都用 SDK 的 core） |
 
-## 包与依赖方向
+## 包与依赖方向（2 个发布物）
 
 ```
-@morning-start/dsh-factory               根包，DSH bundle，Host 行 `dsh-factory`
-   ├── @morning-start/dsh-factory-core         队列 / Registry / Context 工厂
-   │      └── @morning-start/dsh-factory-contract
-   └── @morning-start/dsh-factory-contract     类型 + 纯函数 + testing
+@morning-start/dsh-factory                根包，DSH bundle，Host 行 `dsh-factory`（接线在批次 3）
+   └── @morning-start/dsh-factory-sdk     唯一库包（独立发布）
+         ├─ ./contract   协议：类型 + 纯函数（validateManifest、qualifyKey…）+ 规则
+         ├─ ./core       编排：ResourceQueue、CreatorRegistry、createCreatorContext
+         ├─ ./testing    createMockContext + validateManifest
+         └─ 根入口        defineCreatorPlugin（DSH 插件三面：name / Config / apply）
 
-第三方 Creator  ──依赖──▶  @morning-start/dsh-factory-contract   （只依赖契约，不依赖 core）
+第三方 Creator ──依赖──▶ @morning-start/dsh-factory-sdk
 ```
 
-- `contract` 没有 `dsh.bundle`、零运行时依赖、零状态；第三方放进 `dependencies` 不会被 `dsh plugin` 当成可激活插件。
-- `core` 是纯 Node 库，通过 `HostServices` 适配器与 DSH 解耦；单测不需要启动 DSH。
-- 根包是唯一面向用户的 bundle（当前 `index.js` 仍是空壳，Host 接线在下一批）。
+契约仍是 SDK 里的一条显式子路径：只要协议层的第三方可以 `import type` 自 `./contract`，
+不会被编排代码污染；但发布单位是一个包，版本一起走。
 
 ## 主流程
 
-1. 发现 / 注册：`registry.register({ manifest, activate })` → `validateManifest` → 状态 `discovered`。
+1. 注册：`registry.register({ manifest, activate })` → `validateManifest` → 状态 `discovered`。
 2. 激活：`activateAll()` 按 `(priority ?? 100, id)` 排序；`requires` 缺宿主能力 → `failed(CAPABILITY_UNAVAILABLE)`；
    `configSchema(rawConfig)` 校验配置 → 构造 `CreatorContext` → 调用 `activate(ctx, config)`。
 3. 运行：Creator 通过 `ctx.resources.read/write` 进入按 key 分桶的串行队列；
    `ctx.tools.register` 走 `tools` 队列并自动加 `<creatorId>.` 前缀；`ctx.on` 由宿主登记并自动回收。
-4. 回收：`disposeAll()` 按激活的逆序调用 `handle.deactivate()`，随后释放该 Creator 的工具与事件监听。
+4. 回收：`disposeAll()` 按激活的逆序调用 `handle.deactivate()`，随后释放工具与事件监听。
    单个 Creator 抛错只记在它自己的状态上，不影响其他 Creator；重复调用幂等。
+
+### 双路径：`defineCreatorPlugin(manifest, activate)`
+
+Creator 只写：
+
+```ts
+export const { name, Config, apply } = defineCreatorPlugin(creatorManifest, activate)
+```
+
+`apply(ctx, rawConfig)` 内部自动判断：
+
+- `ctx.get('dsh-factory')` 有服务（用户装了 factory）→ `factory.register({ manifest, activate, config })`，
+  用 factory 的共享 Queue / Registry / Context；`ctx.effect` 挂上注销 disposer。
+- 没有 → `createLocalHostServices(ctx, manifest, rawConfig)` 把当前 Cordis ctx 适配成 `HostServices`，
+  用同一个 core 起本地 `ResourceQueue` + `CreatorRegistry`，`activateAll()` 激活；
+  卸载时 `disposeAll()`。仍走同一套工具前缀、事件回收、能力检查、生命周期。
+
+**边界**：降级模式保证“这个 Creator 自己”的编排；**跨 Creator 的协调（共享队列、统一 Registry、
+激活顺序）需要装了 factory**。没装时每个 Creator 各自有本地运行时。`defineCreatorPlugin` 选项
+`fallback: false` 可关闭降级（无 factory 时打 warn 并跳过）。
 
 ## 批次与状态
 
 | 批次 | 内容 | 状态 |
 |---|---|---|
 | 0 | 项目初始化（bundle 骨架、locale、market、README、checks） | 完成 |
-| 1 | workspace + `@morning-start/dsh-factory-contract`：类型、校验、key 规则、testing mock + 单测 | 完成（12 项测试） |
-| 2 | `@morning-start/dsh-factory-core`：ResourceQueue、CreatorRegistry、createCreatorContext + 单测 | 完成（24 项测试；纯库，未接 DSH） |
-| 3 | 根包接 DSH：HostServices 适配器、`dsh-factory` 服务、发现/注册两条路径、真实 Creator 冒烟 | 未开始 |
-| 4 | 一个现有 Creator 试点 + 无 factory 降级路径 | 未开始 |
-| 5 | 发布 contract → core → factory（本次不发布） | 未开始 |
+| 1 | 契约：类型、校验、key 规则、testing mock + 单测（原独立包） | 完成（12 项测试） |
+| 2 | 编排：ResourceQueue、CreatorRegistry、createCreatorContext + 单测（原独立包） | 完成（24 项测试） |
+| 2.5 | 合并 contract + core 为 `@morning-start/dsh-factory-sdk`；新增 `defineCreatorPlugin` 托管/降级双路径 + 单测 | 完成（+5 项，共 41 项） |
+| 3 | 根包接 DSH：HostServices 适配器、`dsh-factory` 服务、factory 侧注册/发现、真实 Creator 冒烟 | 未开始 |
+| 4 | 一个现有 Creator 试点 + 无 factory 降级路径的真实环境验证 | 未开始 |
+| 5 | 发布 SDK → factory（本次不发布） | 未开始 |
 
 ## v1 明确不做
 
@@ -60,14 +83,15 @@
 - 同优先级跨 Creator 轮转（公平性）：v1 同优先级 FIFO，按 `creatorId` 诊断可见即可。
 - 运行中任务强制取消：`timeoutMs` 只拒绝调用方，队列槽位要等 `run` 真正结束才释放。
 - 设置页 / Client 半边、热重载里的运行时重放、多 profile 共享状态。
+- 无 factory 时的跨 Creator 共享队列（降级为每个 Creator 本地运行时）。
 
 ## 文档索引
 
 - [Creator 契约（01-contract）](01-contract.md)：manifest 字段、能力集、CreatorContext、key 规则、错误码、版本策略、testing。
-- [队列与生命周期（02-orchestration）](02-orchestration.md)：ResourceQueue 语义、Registry 状态机、HostServices 适配、发现路径与待验证项。
-- [决策记录（03-decisions）](03-decisions.md)：包名、pnpm workspace（不用 Turborepo）、契约版本等。
+- [队列、生命周期与双路径（02-orchestration）](02-orchestration.md)：ResourceQueue 语义、Registry 状态机、HostServices 适配、defineCreatorPlugin、发现路径与待验证项。
+- [决策记录（03-decisions）](03-decisions.md)：包名与合并、pnpm workspace（不用 Turborepo）、协议版本等。
 
 ## 相关文件
 
 - 设计来源：对话导出 `.dsh-chat/exports/多Creator契约设计-20261223-2122.md`（不入库，仅本机参考）
-- 实现：`packages/contract/src/`、`packages/core/src/`
+- 实现：`packages/sdk/src/`（`contract/`、`core/`、`dsh/`）、`packages/sdk/test/`

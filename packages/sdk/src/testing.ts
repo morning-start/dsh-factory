@@ -1,12 +1,12 @@
 /**
- * `@morning-start/dsh-factory-contract/testing`
+ * `@morning-start/dsh-factory-sdk/testing`
  *
  * In-memory helpers for testing a Creator without installing the factory: a
  * mock CreatorContext that applies the same namespace / capability / shared
  * rules as the real one, plus the manifest validator re-exported for CI use.
  */
 
-import { isSharedKey, qualifyKey, sharedKeyName } from './keys.js'
+import { isSharedKey, qualifyKey, sharedKeyName } from './contract/keys.js'
 import type {
   CapabilityName,
   CreatorConfig,
@@ -14,11 +14,11 @@ import type {
   CreatorManifest,
   CreatorToolDefinition,
   LogLevel,
-} from './types.js'
-import { validateManifest } from './validate.js'
+} from './contract/types.js'
+import { validateManifest } from './contract/validate.js'
 
-export { validateManifest } from './validate.js'
-export type { ManifestValidation } from './validate.js'
+export { validateManifest } from './contract/validate.js'
+export type { ManifestValidation } from './contract/validate.js'
 
 export interface MockLogEntry {
   readonly level: LogLevel

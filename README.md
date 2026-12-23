@@ -1,6 +1,6 @@
 # @morning-start/dsh-factory
 
-Contract and orchestration host for DSH Creator plugins: creators are declared by a versioned manifest, activated under a controlled lifecycle, isolated by creatorId, and scheduled through a per-resource read/write queue, while third-party creators depend only on the standalone contract package. Install it to provide the factory service that creator plugins register with.
+Contract and orchestration host for DSH Creator plugins: creators are declared by a versioned manifest, activated under a controlled lifecycle, isolated by creatorId, and scheduled through a per-resource read/write queue. Third-party creators depend only on the SDK package — if this factory is installed they share its queue and registry, otherwise the SDK runs a local runtime for them. Install it to provide the factory service that creator plugins register with.
 
 Generated from the `@morning-start/dsh-plugin-creator` bundle template.
 
@@ -10,14 +10,15 @@ One Host plugin row (`dsh-factory`) that registers nothing yet.
 
 ## Repository layout (design docs inside)
 
-This repository is a pnpm workspace: the DSH bundle is the root package, and two
-library packages carry the first implemented batch.
+This repository is a pnpm workspace: the DSH bundle is the root package, and
+`packages/sdk` is the single library package.
 
-- `packages/contract` — `@morning-start/dsh-factory-contract`: manifest and
-  CreatorContext types, `validateManifest`, resource-key rules, and the
-  `./testing` mock context. No `dsh.bundle`, no runtime dependency.
-- `packages/core` — `@morning-start/dsh-factory-core`: `ResourceQueue`,
-  `CreatorRegistry`, and the namespaced `CreatorContext` factory.
+- `packages/sdk` — `@morning-start/dsh-factory-sdk`: the Creator contract via
+  its `./contract` subpath (manifest and CreatorContext types,
+  `validateManifest`, resource-key rules), the orchestration core via `./core`
+  (`ResourceQueue`, `CreatorRegistry`, `createCreatorContext`), the `./testing`
+  mock context, and `defineCreatorPlugin` — which registers into an installed
+  `dsh-factory` service or runs a local runtime when the factory is absent.
 - `docs/design/` — the basic design: [overview](docs/design/README.md),
   [contract](docs/design/01-contract.md),
   [queue and lifecycle](docs/design/02-orchestration.md),

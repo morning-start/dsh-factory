@@ -1,7 +1,7 @@
 /**
  * DSH Factory
  *
- * Contract and orchestration host for DSH Creator plugins: creators are declared by a versioned manifest, activated under a controlled lifecycle, isolated by creatorId, and scheduled through a per-resource read/write queue, while third-party creators depend only on the standalone contract package. Install it to provide the factory service that creator plugins register with.
+ * Contract and orchestration host for DSH Creator plugins: creators are declared by a versioned manifest, activated under a controlled lifecycle, isolated by creatorId, and scheduled through a per-resource read/write queue. Third-party creators depend only on the SDK package — if this factory is installed they share its queue and registry, otherwise the SDK runs a local runtime for them. Install it to provide the factory service that creator plugins register with.
  *
  * This Host row registers nothing yet — it is the same plugin shape as the
  * generated tool variant (`index.js` when a tool was requested), minus the

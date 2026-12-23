@@ -1,14 +1,16 @@
-# 01 · Creator 契约（@morning-start/dsh-factory-contract）
+# 01 · Creator 契约（@morning-start/dsh-factory-sdk/contract）
 
-契约包只放**类型、常量与纯函数**：没有 DSH 运行时 import、没有 `dsh.bundle`、没有单例与状态。
-这保证两件事：第三方可以只做类型依赖（轻量接入），以及宿主可以独立升级编排实现。
+契约是 SDK 包里的 `./contract` 子路径，只放**类型、常量与纯函数**：没有 DSH 运行时 import、
+没有 `dsh.bundle`、没有单例与状态。同一个 SDK 包还带编排核心与 `defineCreatorPlugin`
+（见 [02-orchestration](02-orchestration.md)）；契约子路径保持零副作用，第三方可只从它
+`import type`，不会被迫在运行时引入编排实现。
 
 ## 1. 协议版本
 
 - `CONTRACT_VERSION = '1.0'`（`as const`），`ContractVersion` 即字面量 `'1.0'`。
 - `isContractVersionSupported(v)` 按**主版本**判断：`1.0`、`1.3` 都被 1.x 宿主接受，`2.0` 不接受。
-- 包 semver 与协议主版本联动：contract 包破坏性变更 → major 升到 2；宿主 core 在一段窗口内同时支持旧 major。
-- 当前 contract 包版本 `1.0.0`。
+- 协议版本看 `CONTRACT_VERSION`（当前 `1.0`）。SDK 包处于 0.x 开发期、尚未正式发布；
+  npm semver 与协议主版本的联动方式待首次正式发布时定（见决策 D-003）。
 
 ## 2. CreatorManifest
 
@@ -87,13 +89,13 @@ export interface CreatorHandle {
 
 ## 6. 错误码
 
-契约包 `ContractError`：`INVALID_MANIFEST`、`INVALID_KEY`、`INVALID_CREATOR_ID`、`UNSUPPORTED_CONTRACT_VERSION`。
+契约子路径的 `ContractError`：`INVALID_MANIFEST`、`INVALID_KEY`、`INVALID_CREATOR_ID`、`UNSUPPORTED_CONTRACT_VERSION`。
 
 core 的 `FactoryError` 码见 [02-orchestration](02-orchestration.md#错误码)。
 
 ## 7. testing 子路径
 
-`@morning-start/dsh-factory-contract/testing` 导出：
+`@morning-start/dsh-factory-sdk/testing` 导出：
 
 - `validateManifest`（与主入口同一个函数，方便 CI 只引 testing）。
 - `createMockContext(manifest, options?)` → `MockContext`（`CreatorContext` + `mock` 状态）：
@@ -102,4 +104,4 @@ core 的 `FactoryError` 码见 [02-orchestration](02-orchestration.md#错误码)
   - 简单的内存实现：`resources.read/write` 立即执行回调；事件与日志记录在 `ctx.mock.events` / `ctx.mock.logs`；
   - `ctx.mock.tools` 是 `Map<qualifiedName, definition>`；`ctx.mock.config` 是冻结构型后的配置。
 
-单测位于 `packages/contract/test/`。
+单测位于 `packages/sdk/test/`。

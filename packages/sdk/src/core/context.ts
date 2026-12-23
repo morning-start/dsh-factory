@@ -9,7 +9,7 @@ import {
   type CreatorToolDefinition,
   type LogLevel,
   type TaskOptions,
-} from '@morning-start/dsh-factory-contract'
+} from '../contract/index.js'
 import { FactoryError } from './errors.js'
 import type { ResourceQueue } from './queue.js'
 
