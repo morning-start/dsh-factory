@@ -31,30 +31,41 @@ export interface CordisContextLike {
   /** Cordis `ctx.effect(() => cleanup)` hooks cleanup onto the plugin fiber. */
   effect?(callback: () => void | (() => void)): unknown
   logger?: CordisLoggerLike
+  /**
+   * Cordis `ctx.inject(deps, callback)`: run the callback while every named
+   * service exists, unload it when one disappears, and run it again when the
+   * services come back. Optional so test doubles and plain hosts can omit it.
+   */
+  inject?(deps: string[], callback: (ctx: CordisContextLike) => unknown): unknown
+  /**
+   * Cordis fiber state (0 pending, 1 loading, 2 active, 3 failed, 4 disposed,
+   * 5 unloading). Used only to decide whether a factory removal should restart
+   * the local runtime; absent on non-Cordis test doubles.
+   */
+  fiber?: { readonly state?: number }
 }
 
 const FACTORY_CAPABILITIES: CapabilityName[] = ['resources', 'services', 'config']
 
-function asConfig(value: unknown): CreatorConfig {
+/** Normalise a raw config into the plain object `HostServices.config` promises. */
+export function asCreatorConfig(value: unknown): CreatorConfig {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as CreatorConfig)
     : {}
 }
 
 /**
- * Adapt a Cordis/DSH context into the `HostServices` the core needs, for the
- * embedded (no installed factory) fallback path.
+ * Adapt a Cordis/DSH context into `HostServices`, with config supplied by the
+ * caller. Shared by the local fallback and the installed factory.
  *
  * Capabilities are derived from what actually exists on the context: tools
  * only when `ctx.get('tools')` yields a registry, events only when `ctx.on`
  * exists. The rest (`resources`, `services`, `config`) are always available.
  */
-export function createLocalHostServices(
+export function createContextHostServices(
   ctx: CordisContextLike,
-  manifest: CreatorManifest,
-  rawConfig: unknown,
+  configFor: (creatorId: string) => CreatorConfig,
 ): HostServices {
-  const creatorId = manifest.id
   const capabilities = new Set<CapabilityName>(FACTORY_CAPABILITIES)
 
   const tools = ctx.get('tools') as Partial<CordisToolsLike> | undefined
@@ -98,8 +109,20 @@ export function createLocalHostServices(
     capabilities,
     tools: toolsAdapter,
     events,
-    config: id => (id === creatorId ? asConfig(rawConfig) : {}),
+    config: configFor,
     log,
     getService: <T = unknown>(name: string): T | undefined => ctx.get(name) as T | undefined,
   }
+}
+
+/**
+ * HostServices for one Creator in fallback mode: the context's real services,
+ * with the Creator's own raw config as its only config.
+ */
+export function createLocalHostServices(
+  ctx: CordisContextLike,
+  manifest: CreatorManifest,
+  rawConfig: unknown,
+): HostServices {
+  return createContextHostServices(ctx, id => (id === manifest.id ? asCreatorConfig(rawConfig) : {}))
 }

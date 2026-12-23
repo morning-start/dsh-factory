@@ -78,6 +78,10 @@ export class CreatorRegistry {
   private readonly fallbackHost: HostServices
   private readonly entries = new Map<string, CreatorEntry>()
   private readonly activeOrder: string[] = []
+  /** Entries whose activation was in flight when teardown was requested. */
+  private readonly disposeRequested = new WeakSet<CreatorEntry>()
+  /** In-flight / finished teardown per entry, so concurrent callers share one run. */
+  private readonly teardowns = new WeakMap<CreatorEntry, Promise<void>>()
   private activationCounter = 0
 
   constructor(options: CreatorRegistryOptions) {
@@ -162,8 +166,9 @@ export class CreatorRegistry {
       const result = await entry.activate(context.ctx, config)
       entry.handle = result ?? undefined
       entry.status = 'active'
-      if (this.entries.get(manifest.id) !== entry) {
-        // Unregistered while activation was in flight: never publish it as active.
+      if (this.entries.get(manifest.id) !== entry || this.disposeRequested.has(entry)) {
+        // Unregistered or disposed while activation was in flight: never
+        // publish it as active.
         await this.teardown(entry)
         return
       }
@@ -206,6 +211,11 @@ export class CreatorRegistry {
 
   /** Deactivate every active Creator in reverse activation order. Idempotent. */
   async disposeAll(): Promise<void> {
+    // An activation in flight cannot be cancelled: remember the request so the
+    // entry is torn down as soon as its activate() settles.
+    for (const entry of this.entries.values()) {
+      if (entry.status === 'activating') this.disposeRequested.add(entry)
+    }
     const ids = [...this.activeOrder].reverse()
     for (const id of ids) {
       const entry = this.entries.get(id)
@@ -213,7 +223,15 @@ export class CreatorRegistry {
     }
   }
 
-  private async teardown(entry: CreatorEntry): Promise<void> {
+  private teardown(entry: CreatorEntry): Promise<void> {
+    const existing = this.teardowns.get(entry)
+    if (existing !== undefined) return existing
+    const task = this.runTeardown(entry)
+    this.teardowns.set(entry, task)
+    return task
+  }
+
+  private async runTeardown(entry: CreatorEntry): Promise<void> {
     const handle = entry.handle
     entry.handle = undefined
     if (handle !== undefined) {

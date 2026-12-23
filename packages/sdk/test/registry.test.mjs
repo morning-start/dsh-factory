@@ -479,3 +479,33 @@ test('unregister while activating tears the Creator down once activation settles
   assert.equal(tools.size, 0)
   assert.equal(registry.list().length, 0)
 })
+
+test('disposeAll during an activation tears that Creator down once activation settles', async () => {
+  const { host, tools } = createFakeHost()
+  const registry = new CreatorRegistry({ host })
+  let release
+  const gate = new Promise(resolve => {
+    release = resolve
+  })
+  let deactivations = 0
+
+  registry.register({
+    manifest: manifest(),
+    activate: async ctx => {
+      await gate
+      await ctx.tools.register({ name: 'echo' })
+      return { deactivate: () => { deactivations += 1 } }
+    },
+  })
+  const activation = registry.activateAll()
+  await sleep(2)
+  assert.equal(registry.get('dsh.example.alpha').status, 'activating')
+
+  const disposing = registry.disposeAll()
+  release()
+  await Promise.all([activation, disposing])
+
+  assert.equal(deactivations, 1)
+  assert.equal(tools.size, 0)
+  assert.equal(registry.get('dsh.example.alpha').status, 'disposed')
+})

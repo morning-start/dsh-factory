@@ -89,7 +89,9 @@ test('hosted mode: with a dsh-factory service the helper registers instead of ru
   const mod = defineCreatorPlugin(creatorManifest, activate)
 
   assert.equal(mod.name, 'dsh.example.alpha')
-  assert.equal(mod.Config, creatorManifest.configSchema)
+  // Cordis reads a Standard Schema from `Config`; our core owns validation.
+  assert.equal(typeof mod.Config['~standard'].validate, 'function')
+  assert.deepEqual(mod.Config['~standard'].validate({ answer: 42 }), { value: { answer: 42 } })
   await mod.apply(ctx, { answer: 42 })
 
   assert.equal(activatedLocally, 0, 'the factory owns activation in hosted mode')
