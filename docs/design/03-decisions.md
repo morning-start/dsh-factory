@@ -61,7 +61,8 @@
 ## D-009 契约 + 核心合并为一个 SDK 包；`defineCreatorPlugin` 统一托管与本地降级
 
 - **定案**：`@morning-start/dsh-factory-sdk` = `./contract` + `./core` + `./testing` + `defineCreatorPlugin`。
-  Creator 作者只依赖这一个包，写 `defineCreatorPlugin(creatorManifest, activate)` 并导出 `{ name, Config, apply }`。
+  Creator 作者只依赖这一个包，写 `defineCreatorPlugin(creatorManifest, activate)` 并导出 `{ name, Config, inject, apply }`
+  （`inject` 的加入见 D-010）。
   `apply` 在运行时自己判断：`ctx.get('dsh-factory')` 存在 → 交 `factory.register`（共享 Queue/Registry/Context）；
   不存在 → 用同一个 core 在本地起 `ResourceQueue` + `CreatorRegistry`（`createLocalHostServices` 适配 Cordis ctx）。
 - **为什么**：开发者无法预知用户装没装 factory，这个不确定性应由我们自己的入口函数吸收，
@@ -72,3 +73,28 @@
   跨 Creator 的队列与统一 Registry 仍必须有 `dsh-factory` 宿主。契约仍是 `./contract` 子路径（零副作用），
   core 仍以 `HostServices` 与 Cordis 解耦；`./core` 子路径可用于别人自己造宿主。
 - **取代**：D-008 的“契约/核心分两包”以及先前“core 不必独立发、放主包”的过渡讨论。
+
+## D-010 宿主接线按真实 Cordis / DSH 契约校准（批次 3）
+
+- **定案**：`defineCreatorPlugin` 返回的模块按 Cordis 真实要求生成：
+  - `Config` 是 **Standard Schema 透传**（`'~standard'.validate` 原样返回 `value`）。Cordis 用 Standard Schema 校验
+    插件配置，直接挂可调用的 `manifest.configSchema` 会在真实宿主里报
+    `Cannot read properties of undefined (reading 'validate')`。真正的配置校验/归一化仍只由 core 的
+    `manifest.configSchema` 在激活前做一次，托管与本地同一条路。
+  - `inject`：`requires` 含 `tools` 时导出 `['tools']`，使用方要把它和 `name / Config / apply` 一起重新导出；
+    `apply` 内另有 `ctx.get('tools') === undefined` 时用 `ctx.inject(['tools'], …)` 延迟整个启动体的兜底。
+  - 能力改为**实时视图**（每次采样 `ctx.get('tools')?.register` 与 `ctx.on`），不再在 apply 时冻结；
+    DSH 的 `tools` 服务就绪晚于 Host 行 apply 开始，冻结会误判 `CAPABILITY_UNAVAILABLE`。
+- **每 Creator 的 HostServices 绑定**：`defineCreatorPlugin` 把由 Creator 自己 Cordis ctx 派生的 `host` 随
+  registration 交给 factory；`CreatorDescriptor.host` 覆盖 registry 默认 host。工具的注册、事件、日志、
+  getService 留在 Creator 作用域（preset），共享的只有 `ResourceQueue`、`CreatorRegistry`、配置与生命周期。
+- **注册可撤销**：factory 的注册 disposer 走 `registry.unregister(id)`（先 teardown 再删，id 可重注册）；
+  `unregister` / `disposeAll` 遇到正在 `activating` 的条目时记下请求，激活落定即 teardown，不进入 active；
+  同一 entry 的并发 teardown 合并。
+- **加载顺序（原“已知限制”关闭）**：`defineCreatorPlugin` 用 `ctx.inject(['dsh-factory'], …)` 反应式切换：
+  factory 后到 → 停本地运行时并注册进工厂；factory 卸载而 Creator 仍 ACTIVE → 注销后重新起本地；
+  Creator 自身卸载（parent fiber state ≠ ACTIVE）→ 只清理不重启本地。`createFactoryService` 自带
+  `ctx.effect(() => () => service.disposeAll())`，并提供 `list()` / `whenIdle()` / `disposeAll()` 诊断/测试用方法。
+- **验证**：真实 Cordis 4.2.1 lab（本地抽出安装包源码，不入库）验证本地↔托管↔本地的完整 activate/deactivate 序列；
+  本机 DSH 0.3.0-rc.4 隔离 sandbox 装本 bundle + 临时 smoke Creator，重启后看到 `factory.list()` 为 `active`、
+  greeting 经 config 传入、工具注册成功；去掉模块 `inject` 导出再跑，由 apply 内兜底仍激活成功。

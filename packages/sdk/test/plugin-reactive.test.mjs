@@ -15,7 +15,7 @@ function createReactiveCtx() {
     warn: (...args) => logs.warn.push(args),
     error: (...args) => logs.error.push(args),
   }
-  services.set('tools', {
+  const toolsService = {
     register(definition) {
       if (tools.has(definition.name)) throw new Error(`duplicate tool ${definition.name}`)
       tools.set(definition.name, definition)
@@ -23,7 +23,8 @@ function createReactiveCtx() {
         if (tools.get(definition.name) === definition) tools.delete(definition.name)
       }
     },
-  })
+  }
+  services.set('tools', toolsService)
 
   let settleChain = Promise.resolve()
   let unloaded = false
@@ -42,6 +43,7 @@ function createReactiveCtx() {
             watcher.cleanups = cleanups
             const fctx = {
               get: name => services.get(name),
+              on: ctx.on,
               effect(callback) {
                 const dispose = callback()
                 cleanups.push(dispose)
@@ -105,6 +107,7 @@ function createReactiveCtx() {
   return {
     ctx,
     tools,
+    toolsService,
     logs,
     services,
     watchers,
@@ -247,4 +250,30 @@ test('reactive: a throwing registration falls back locally when fallback is enab
   assert.match(h.logs.error.map(args => args[0]).join('\n'), /factory exploded/)
   await h.unload()
   assert.equal(active, 0)
+})
+
+test('reactive: a tools service that appears after apply defers the whole Creator start', async () => {
+  const h = createReactiveCtx()
+  h.remove('tools')
+  let active = 0
+  const mod = defineCreatorPlugin(manifest(), async ctx => {
+    active += 1
+    await ctx.tools.register({ name: 'echo' })
+    return { deactivate: () => { active -= 1 } }
+  })
+
+  await mod.apply(h.ctx, {})
+  await h.settle()
+  assert.equal(active, 0, 'nothing may activate while the required tools service is missing')
+  assert.equal(h.watchers.length, 1)
+  assert.deepEqual(h.watchers[0].deps, ['tools'])
+
+  h.install('tools', h.toolsService)
+  await h.settle()
+  assert.equal(active, 1)
+  assert.ok(h.tools.has('dsh.example.alpha.echo'))
+
+  await h.unload()
+  assert.equal(active, 0)
+  assert.equal(h.tools.size, 0)
 })

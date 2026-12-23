@@ -6,7 +6,9 @@ Generated from the `@morning-start/dsh-plugin-creator` bundle template.
 
 ## What it adds
 
-One Host plugin row (`dsh-factory`) that registers nothing yet.
+One Host plugin row (`dsh-factory`) that provides the `dsh-factory` Cordis service: one shared ResourceQueue and
+CreatorRegistry for every Creator plugin that registers through the SDK, with each Creator's tools, events, logging
+and config kept in that Creator's own Cordis scope.
 
 ## Repository layout (design docs inside)
 
@@ -17,15 +19,30 @@ This repository is a pnpm workspace: the DSH bundle is the root package, and
   its `./contract` subpath (manifest and CreatorContext types,
   `validateManifest`, resource-key rules), the orchestration core via `./core`
   (`ResourceQueue`, `CreatorRegistry`, `createCreatorContext`), the `./testing`
-  mock context, and `defineCreatorPlugin` — which registers into an installed
-  `dsh-factory` service or runs a local runtime when the factory is absent.
+  mock context, `defineCreatorPlugin` (registers into an installed `dsh-factory`
+  service or runs a local runtime when the factory is absent, switching
+  reactively as the service appears or disappears), and `createFactoryService`
+  (the host service implementation mounted by `index.js`).
 - `docs/design/` — the basic design: [overview](docs/design/README.md),
   [contract](docs/design/01-contract.md),
   [queue and lifecycle](docs/design/02-orchestration.md),
   [decisions](docs/design/03-decisions.md).
 
-The root `index.js` is still an empty Host row; wiring the DSH adapter is the
-next batch. Library checks: `pnpm run check` (build + `node --test`).
+Checks: `pnpm run check` (build + `node --test`), `dsh_plugin_check` and
+`dsh_project_check`. Current test count: 62.
+
+## Creator plugin shape
+
+```ts
+import { defineCreatorPlugin } from '@morning-start/dsh-factory-sdk'
+
+export const { name, Config, inject, apply } = defineCreatorPlugin(manifest, activate)
+```
+
+`Config` is a pass-through Standard Schema for Cordis (the core validates
+through `manifest.configSchema`), and `inject` is `['tools']` when the manifest
+requires `tools`. Re-export `inject` together with the other faces; if it is
+lost, the helper still defers activation until the tools service exists.
 
 ## Checks
 

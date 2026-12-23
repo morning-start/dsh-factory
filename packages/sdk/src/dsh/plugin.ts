@@ -69,6 +69,14 @@ function createCordisConfigSchema(): CordisConfigSchema {
 export interface CreatorPluginModule {
   readonly name: string
   readonly Config: CordisConfigSchema
+  /**
+   * Cordis service dependencies of the plugin itself. Only `tools` is a real
+   * DSH service: when the manifest requires it, Cordis waits for the tools
+   * service before calling `apply`, so the Creator never activates before the
+   * capability it requires exists. Re-export it together with `name`,
+   * `Config` and `apply` (e.g. `export const { name, Config, inject, apply }`).
+   */
+  readonly inject?: readonly string[]
   readonly apply: (ctx: CordisContextLike, config?: unknown) => void | Promise<void>
 }
 
@@ -146,137 +154,155 @@ export function defineCreatorPlugin(
   options: DefineCreatorOptions = {},
 ): CreatorPluginModule {
   const fallback = options.fallback !== false
+  const inject = manifest.requires.includes('tools') ? ['tools'] : []
+
+  const run = async (ctx: CordisContextLike, config: unknown): Promise<void> => {
+    // Same adapter feeds both paths: in hosted mode the factory uses it as
+    // this Creator's per-scope transport; in fallback mode the local registry
+    // uses it directly. Capabilities are sampled live from the context.
+    const creatorHost = createLocalHostServices(ctx, manifest, config)
+
+    // ---- local (degraded) runtime, transitions serialized -----------------
+    let wantLocal = false
+    let local: CreatorRegistry | undefined
+    let localOps: Promise<void> = Promise.resolve()
+
+    const runLocalStart = async (): Promise<void> => {
+      if (!wantLocal || local !== undefined) return
+      const registry = new CreatorRegistry({ host: creatorHost })
+      const registered = registry.register({ manifest, activate })
+      if (!registered.ok) {
+        logLine(ctx, 'error', `[dsh-factory] "${manifest.id}" has an invalid registration: ${registered.errors.join('; ')}`)
+        return
+      }
+      local = registry
+      await registry.activateAll()
+      if (wantLocal && local === registry) {
+        const entry = registry.get(manifest.id)
+        if (entry?.status !== 'active') {
+          const reason = entry?.error instanceof Error ? entry.error.message : String(entry?.error ?? 'unknown error')
+          logLine(
+            ctx,
+            'error',
+            `[dsh-factory] "${manifest.id}" failed to activate in fallback mode: ${reason}`,
+          )
+        }
+      } else if (local === registry) {
+        // Stop requested while activation was still running.
+        local = undefined
+        await registry.disposeAll()
+      }
+    }
+
+    const runLocalStop = async (): Promise<void> => {
+      const registry = local
+      local = undefined
+      if (registry !== undefined) await registry.disposeAll()
+    }
+
+    const setLocal = (on: boolean): Promise<void> => {
+      wantLocal = on
+      const next = localOps
+        .then(() => (on ? runLocalStart() : runLocalStop()))
+        .catch(error => {
+          logLine(ctx, 'error', `[dsh-factory] "${manifest.id}" local runtime error: ${errorMessage(error)}`)
+        })
+      localOps = next
+      return next
+    }
+
+    let pluginStopped = false
+    if (fallback && typeof ctx.effect === 'function') {
+      ctx.effect(() => () => {
+        pluginStopped = true
+        return setLocal(false)
+      })
+    }
+
+    const registerManaged = async (factoryCtx: CordisContextLike): Promise<void> => {
+      const factory = asFactoryService(factoryCtx.get(FACTORY_SERVICE_NAME))
+      if (factory === undefined) return
+
+      // Drop the degraded runtime before the shared one takes over.
+      await setLocal(false)
+
+      let dispose: void | (() => void | Promise<void>)
+      try {
+        dispose = factory.register({ manifest, activate, config, host: creatorHost })
+      } catch (error) {
+        logLine(ctx, 'error', `[dsh-factory] "${manifest.id}" registration with the installed factory threw: ${errorMessage(error)}`)
+        if (fallback) await setLocal(true)
+        return
+      }
+
+      factoryCtx.effect?.(() => async () => {
+        await dispose?.()
+        // Factory went away while this Creator plugin is still alive:
+        // resume the local fallback. During the Creator's own unload the
+        // parent fiber is not ACTIVE, so nothing is restarted.
+        if (fallback && !pluginStopped && contextIsActive(ctx)) {
+          void setLocal(true)
+        }
+      })
+    }
+
+    if (typeof ctx.inject === 'function') {
+      // Reactive path: Cordis re-runs the callback whenever the factory
+      // service (re)appears and runs our cleanup when it disappears.
+      const fiber = ctx.inject([FACTORY_SERVICE_NAME], async (factoryCtx: CordisContextLike) => {
+        await registerManaged(factoryCtx)
+      })
+      try {
+        // When the factory already exists the callback has run by the time
+        // this settles; when it does not, this resolves without waiting.
+        await (fiber as PromiseLike<unknown>)
+      } catch (error) {
+        logLine(ctx, 'error', `[dsh-factory] "${manifest.id}" factory injection failed: ${errorMessage(error)}`)
+      }
+
+      // Decide by what exists now: the factory may have arrived while we
+      // awaited the inject fiber (and registerManaged already took over).
+      if (ctx.get(FACTORY_SERVICE_NAME) === undefined) {
+        if (fallback) await setLocal(true)
+        else logLine(ctx, 'warn', `[dsh-factory] "${manifest.id}" skipped: dsh-factory is not installed and fallback is disabled`)
+      }
+      return
+    }
+
+    // Plain hosts without Cordis inject: one-shot decision at apply time.
+    const factory = asFactoryService(ctx.get(FACTORY_SERVICE_NAME))
+    if (factory !== undefined) {
+      const dispose = factory.register({ manifest, activate, config, host: creatorHost })
+      hookCleanup(ctx, dispose)
+      return
+    }
+
+    if (!fallback) {
+      logLine(ctx, 'warn', `[dsh-factory] "${manifest.id}" skipped: dsh-factory is not installed and fallback is disabled`)
+      return
+    }
+
+    await setLocal(true)
+  }
 
   return {
     name: manifest.id,
     Config: createCordisConfigSchema(),
+    ...(inject.length > 0 ? { inject } : {}),
 
     async apply(ctx: CordisContextLike, config?: unknown): Promise<void> {
-      // Same adapter feeds both paths: in hosted mode the factory uses it as
-      // this Creator's per-scope transport; in fallback mode the local registry
-      // uses it directly.
-      const creatorHost = createLocalHostServices(ctx, manifest, config)
-
-      // ---- local (degraded) runtime, transitions serialized -----------------
-      let wantLocal = false
-      let local: CreatorRegistry | undefined
-      let localOps: Promise<void> = Promise.resolve()
-
-      const runLocalStart = async (): Promise<void> => {
-        if (!wantLocal || local !== undefined) return
-        const registry = new CreatorRegistry({ host: creatorHost })
-        const registered = registry.register({ manifest, activate })
-        if (!registered.ok) {
-          logLine(ctx, 'error', `[dsh-factory] "${manifest.id}" has an invalid registration: ${registered.errors.join('; ')}`)
-          return
-        }
-        local = registry
-        await registry.activateAll()
-        if (wantLocal && local === registry) {
-          const entry = registry.get(manifest.id)
-          if (entry?.status !== 'active') {
-            const reason = entry?.error instanceof Error ? entry.error.message : String(entry?.error ?? 'unknown error')
-            logLine(
-              ctx,
-              'error',
-              `[dsh-factory] "${manifest.id}" failed to activate in fallback mode: ${reason}`,
-            )
-          }
-        } else if (local === registry) {
-          // Stop requested while activation was still running.
-          local = undefined
-          await registry.disposeAll()
-        }
-      }
-
-      const runLocalStop = async (): Promise<void> => {
-        const registry = local
-        local = undefined
-        if (registry !== undefined) await registry.disposeAll()
-      }
-
-      const setLocal = (on: boolean): Promise<void> => {
-        wantLocal = on
-        const next = localOps
-          .then(() => (on ? runLocalStart() : runLocalStop()))
-          .catch(error => {
-            logLine(ctx, 'error', `[dsh-factory] "${manifest.id}" local runtime error: ${errorMessage(error)}`)
-          })
-        localOps = next
-        return next
-      }
-
-      let pluginStopped = false
-      if (fallback && typeof ctx.effect === 'function') {
-        ctx.effect(() => () => {
-          pluginStopped = true
-          return setLocal(false)
-        })
-      }
-
-      const registerManaged = async (factoryCtx: CordisContextLike): Promise<void> => {
-        const factory = asFactoryService(factoryCtx.get(FACTORY_SERVICE_NAME))
-        if (factory === undefined) return
-
-        // Drop the degraded runtime before the shared one takes over.
-        await setLocal(false)
-
-        let dispose: void | (() => void | Promise<void>)
-        try {
-          dispose = factory.register({ manifest, activate, config, host: creatorHost })
-        } catch (error) {
-          logLine(ctx, 'error', `[dsh-factory] "${manifest.id}" registration with the installed factory threw: ${errorMessage(error)}`)
-          if (fallback) await setLocal(true)
-          return
-        }
-
-        factoryCtx.effect?.(() => async () => {
-          await dispose?.()
-          // Factory went away while this Creator plugin is still alive:
-          // resume the local fallback. During the Creator's own unload the
-          // parent fiber is not ACTIVE, so nothing is restarted.
-          if (fallback && !pluginStopped && contextIsActive(ctx)) {
-            void setLocal(true)
-          }
-        })
-      }
-
-      if (typeof ctx.inject === 'function') {
-        // Reactive path: Cordis re-runs the callback whenever the factory
-        // service (re)appears and runs our cleanup when it disappears.
-        let hadFactory = ctx.get(FACTORY_SERVICE_NAME) !== undefined
-        const fiber = ctx.inject([FACTORY_SERVICE_NAME], async (factoryCtx: CordisContextLike) => {
-          await registerManaged(factoryCtx)
-        })
-        try {
-          // When the factory already exists the callback has run by the time
-          // this settles; when it does not, this resolves without waiting.
-          await (fiber as PromiseLike<unknown>)
-        } catch (error) {
-          logLine(ctx, 'error', `[dsh-factory] "${manifest.id}" factory injection failed: ${errorMessage(error)}`)
-        }
-
-        if (!hadFactory) {
-          if (fallback) await setLocal(true)
-          else logLine(ctx, 'warn', `[dsh-factory] "${manifest.id}" skipped: dsh-factory is not installed and fallback is disabled`)
-        }
+      if (
+        manifest.requires.includes('tools') &&
+        typeof ctx.inject === 'function' &&
+        ctx.get('tools') === undefined
+      ) {
+        // The module-level `inject` export can be lost when a Creator only
+        // re-exports name/Config/apply. Defer the entire body until the tools
+        // service exists so activation cannot race the host's boot order.
+        ctx.inject(['tools'], (toolsCtx: CordisContextLike) => run(toolsCtx, config))
         return
       }
-
-      // Plain hosts without Cordis inject: one-shot decision at apply time.
-      const factory = asFactoryService(ctx.get(FACTORY_SERVICE_NAME))
-      if (factory !== undefined) {
-        const dispose = factory.register({ manifest, activate, config, host: creatorHost })
-        hookCleanup(ctx, dispose)
-        return
-      }
-
-      if (!fallback) {
-        logLine(ctx, 'warn', `[dsh-factory] "${manifest.id}" skipped: dsh-factory is not installed and fallback is disabled`)
-        return
-      }
-
-      await setLocal(true)
+      await run(ctx, config)
     },
   }
 }

@@ -48,7 +48,13 @@ register() ──▶ discovered ──activateEntry()──▶ activating ──
 - 配置：`rawConfig = host.config(id)` → `config = manifest.configSchema(rawConfig)`；抛错 → `failed`。
 - 激活时 `entry.context = createCreatorContext(...)`；`activate` 抛错也保留 `context` 清理（注销已注册工具/事件）。
 - `disposeAll()`：按激活顺序的**逆序**对 `active` 条目执行 `teardown`；重复调用幂等（已 disposed 的跳过）。
+  正在 `activating` 的条目不能被取消：记下请求，激活一落定就立刻 teardown、不进入 `active`。
 - `deactivate(id)`：仅对 `active` 生效。
+- `unregister(id)`：先按需 `teardown`，再从注册表删除该条目，使同一个 id 可以再次注册
+  （factory 的注册 disposer 用的就是它）。激活途中被 `unregister` 的条目同样在激活落定后立即 teardown。
+  同一 entry 的并发 teardown 合并为一次。
+- `CreatorDescriptor.host?`：每个 Creator 可以带自己的 `HostServices`（工具/事件/日志/服务/能力），
+  省略时用 registry 的 host。
 - `teardown`：`handle.deactivate()`（抛错记录到 `entry.error` 并 `host.log(error)`）→ `context.dispose()` → `status = 'disposed'`。
 - `entry` 字段：`manifest`、`activate`、`status`、`error?`、`handle?`、`context?`、`activationOrder?`。
   可通过 `registry.get(id)` / `registry.list()` 读取。
@@ -70,7 +76,7 @@ register() ──▶ discovered ──activateEntry()──▶ activating ──
 - **dispose**：幂等；同步逐个调用工具 disposer、事件 disposer（不排队，避免卡在业务队列后面）；
   清理抛错只 `host.log(..., 'error', ...)` 不中断。
 
-## 4. 双路径：defineCreatorPlugin（托管 / 本地降级）
+## 4. 双路径：defineCreatorPlugin（托管 / 本地降级，可随 factory 出现/消失切换）
 
 SDK 根入口导出：
 
@@ -79,28 +85,54 @@ function defineCreatorPlugin(
   manifest: CreatorManifest,
   activate: ActivateFn,
   options?: { fallback?: boolean }, // default true
-): { name: string; Config: CreatorManifest['configSchema']; apply(ctx, config?): Promise<void> }
+): CreatorPluginModule
 ```
 
-Creator 作者只写 `defineCreatorPlugin(creatorManifest, activate)` 并导出返回的三面。
-`apply` 内部（见 `src/dsh/plugin.ts`）：
+Creator 作者写：
 
-1. `const factory = asFactoryService(ctx.get('dsh-factory'))` —— 结构检查，只要有 `register` 函数即认为是 factory 服务。
-2. **有 factory（托管模式）**：`factory.register({ manifest, activate, config })`，并用
-   `ctx.effect(() => disposer)` 在插件卸载时注销。激活、共享队列、Registry 和 CreatorContext 全部由 factory 提供。
+```ts
+export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManifest, activate)
+```
+
+模块的三个面按 Cordis 的真实要求生成：
+
+- `name` = `manifest.id`。
+- `Config` 是 **Standard Schema 透传**（`{ '~standard': { version: 1, vendor, validate: v => ({ value: v }) } }`）：
+  Cordis 在 apply 前用 `Config['~standard'].validate` 读配置；直接挂 callable 的 `configSchema` 会在真实宿主里报
+  `Cannot read properties of undefined (reading 'validate')`。真正的校验/归一化只由 core 的 `manifest.configSchema`
+  在激活前做一次（托管 / 本地同一条路）。
+- `inject`：`manifest.requires` 含 `tools` 时为 `['tools']`，Cordis 会等到 tools 服务就绪才调用 `apply`。
+  **导出时要把 `inject` 一起重新导出**（如上式解构）。万一作者没导出，`apply` 内还有兜底：requires 含 tools 且此刻
+  `ctx.get('tools')` 为空时，用 `ctx.inject(['tools'], …)` 把整个启动体推迟到 tools 就绪。
+
+`apply` 内的双路径（启动体 `run`）：
+
+1. `creatorHost = createLocalHostServices(ctx, manifest, config)`：从 Creator 自己的 Cordis 作用域推导
+   能力 / 工具 / 事件 / 日志 / getService。**能力是实时视图**：`capabilities.has('tools')` 每次采样
+   `ctx.get('tools')?.register`，不冻结在 apply 那一刻。
+2. **有 factory（托管模式）**：`ctx.inject(['dsh-factory'], cb)` 的回调里先 `setLocal(false)` 停掉本地运行时，再
+   `factory.register({ manifest, activate, config, host: creatorHost })`；回调 fiber 的 `effect` 在 factory 消失时注销注册，
+   并在 Creator 插件仍 ACTIVE 时重新起本地运行时。激活、共享队列、Registry 和 CreatorContext 全部由 factory 提供。
    ```ts
    interface FactoryService {
      readonly contractVersion: string
-     register(registration: { manifest; activate; config? }): () => void | Promise<void>
+     register(registration: {
+       manifest; activate; config?;
+       /** 这个 Creator 自己作用域的 transport（工具/事件/日志/getService/能力） */
+       host?: HostServices
+     }): () => void | Promise<void>
    }
    ```
-3. **无 factory（本地降级）**：`createLocalHostServices(ctx, manifest, config)` 把当前 Cordis ctx 适配成
-   `HostServices`；`new CreatorRegistry({ host })`（自带本地 `ResourceQueue`）；`register` →
-   `ctx.effect(() => () => registry.disposeAll())` → `await registry.activateAll()`。激活失败通过
-   `ctx.logger` 报错。适配器按 ctx 实际有的服务推导能力：`tools`（`ctx.get('tools')?.register` 可用）、
-   `events`（`ctx.on` 存在），以及总是有的 `resources` / `services` / `config`；tools / events / 日志 / getService
-   分别转交 `ctx.get('tools').register`、`ctx.on`、`ctx.logger`、`ctx.get`。
-4. `options.fallback === false` 且无 factory：warn 并跳过（强依赖 factory 的 Creator 用）。
+3. **无 factory（本地降级）**：`new CreatorRegistry({ host: creatorHost })`（自带本地 `ResourceQueue`）→
+   `register` → `activateAll()`；用串行化的 `setLocal(true/false)` 状态机管理启停，避免切换竞态。
+   激活失败通过 `ctx.logger` 报错。
+4. `options.fallback === false` 且无 factory：打 warn 跳过，**不**起本地；factory 之后出现时仍会经 inject 回调注册。
+
+**切换语义**（靠 Cordis `ctx.inject`：服务出现时跑回调、消失时跑 cleanup、再次出现再跑）：
+
+- Creator 先加载、factory 后装 → factory 一出现，本地运行时被 dispose（工具/事件回收），改注册进共享 Registry，`activate` 重新执行。
+- factory 卸载而 Creator 仍在 → 注销 registration，本地运行时重新激活。
+- Creator 自己卸载（parent fiber state ≠ ACTIVE）→ 只清理，不重启本地。
 
 **边界**：本地降级只保证**这个 Creator 自己**的编排（自己的队列、能力检查、生命周期）；
 没有跨 Creator 的共享队列与统一 Registry、统一激活顺序。跨 Creator 协调必须以 `dsh-factory` 宿主存在为前提。
@@ -118,27 +150,52 @@ interface HostServices {
 }
 ```
 
-本地降级用的适配器已实现：`src/dsh/host-services.ts` 的 `createLocalHostServices`。
-factory 宿主侧的服务实现（共享 Registry + Queue、`dsh-factory` 服务、托管注册）在批次 3 完成，
-但它复用同一个 `HostServices` 形状与同一份 core。
+`src/dsh/host-services.ts` 的 `createContextHostServices(ctx, configFor)` 是唯一适配器，
+降级路径（`createLocalHostServices`）与工厂路径共用它：
 
-已在本机 DSH 安装包源码里核过的事实（供下一批接线使用）：
+- **能力实时采样**：`resources` / `services` / `config` 恒有；`tools` 看 `ctx.get('tools')?.register` 是否为函数；
+  `events` 看 `ctx.on` 是否为函数。返回实现 `has / size / 迭代 / forEach` 的实时 `ReadonlySet` 视图，不是启动时的快照。
+- **tools 转发**：`register(definition)` 调用时才 `ctx.get('tools').register(definition)`；服务不在 → `CAPABILITY_UNAVAILABLE`。
+  通过 Creator 自己的 ctx 去 `get('tools')`，DSH 才会把工具注册到 Creator 所在作用域（preset），而不是 Host 根作用域。
+- **events**：`ctx.on(...)`，返回的 disposer 由 CreatorContext 记账并回收。
+- **log**：`ctx.logger[level]`（带 `[creatorId]` 前缀），没有 logger 时回落 console。
+- **config**：由调用方的 `configFor(creatorId)` 提供；工厂侧绑定
+  `config: () => asCreatorConfig(registration.config)`，一个 registration 一份。
 
-- `ctx.get(name)` 可不经 inject 读取服务，不存在返回 `undefined`；`ctx.provide(name, value)` 返回注销函数，
-  同一隔离作用域内同名服务重复 provide 会抛错。
-- `ctx.tools.register(definition)` 返回注销函数；工具定义要求 `output: { schema, render }` 等完整形状（DSH 的 `defineTool` 可产出）。
-- `ctx.on(...)` 返回 disposer；插件卸载时效果、监听器、服务都随 fiber 回收。
+**root bundle（`@morning-start/dsh-factory`）**：`index.js` 只有 `export const name = 'dsh-factory'` 与
+`apply(ctx) { ctx.provide('dsh-factory', createFactoryService(ctx)) }`。SDK 的 `createFactoryService(ctx)` 返回：
 
-由此得到的设计约束 / 待办：
+- `contractVersion: CONTRACT_VERSION`、`register(registration)`；
+- `list()`（`{id, status, error?}` 诊断快照）、`whenIdle()`（等当前激活轮结束）、`disposeAll()`（逆序停掉所有 active）；
+- 内部：`baseHost = createContextHostServices(ctx, () => ({}))`（无 `registration.host` 时的兜底），
+  `registry = new CreatorRegistry({ host: baseHost })`，`ctx.effect(() => () => service.disposeAll())`。
 
-1. **文档原方案"每个 Creator `ctx.provide('creator', ...)`"已废弃**（Cordis 同名服务在同一作用域只能有一份）。
-   现行方案：`defineCreatorPlugin` 在 apply 时 `ctx.get('dsh-factory')` → 有则 `factory.register`，无则本地降级。
-2. **仍未解决：factory 晚于 Creator 加载**。Creator 的 `apply` 先跑时会走本地降级；之后 factory 出现不会自动升级到托管。
-   批次 3 做 spike 定案：用 Cordis 的 `ctx.inject(['dsh-factory'], …)` / 服务事件在 factory 到达时从本地切换到托管
-   （并考虑 factory 卸载时是否切回）；在此之前这是一个已知限制。
-3. Host 宿主侧的 `HostServices`：`capabilities` 由宿主实际可用的服务决定；`events.on` 的 disposer 来自 `ctx.on`；
-   `tools.register` 转交 `ctx.tools.register`。托管 `factory.register` 收到 Creator 传来的 `config`，按 creatorId 分区保存，
-   由 `host.config(id)` 取出交给 `CreatorRegistry` 做 `configSchema` 校验。
+`register(registration)`：
+
+1. `registry.register({ manifest, activate, host: boundHost })`；manifest 不合法 / id 重复 → 记一条
+   `registration rejected: …` 并返回 no-op disposer（不影响已有条目）。
+2. 成功 → `schedulePump()`：`registry.activateAll()` 按 `(priority, id)` 顺序激活新 `discovered` 的条目；
+   串行、可合并（激活途中新注册会再跑一轮）；失败只记在该 entry，由工厂用 `baseHost.log(id, 'error', …)` 报一次。
+3. 返回异步 disposer → `registry.unregister(id)`（先 teardown 再删；同一 id 可再注册）。
+
+**加载顺序（已解决，批次 3 spike 结论）**：factory 晚于 Creator 出现或消失由 `ctx.inject(['dsh-factory'])` 处理（见 §4）。
+
+已核实的宿主事实（本机 DSH 0.3.0-rc.4 / Cordis 4.2.1）：
+
+- `ctx.get(name)` 可不经 inject 读取，但只返回提供者 fiber 处于 ACTIVE 的实现；`tools` 等服务的就绪晚于 Host 行
+  `apply` 的开始，所以能力必须实时采样，并用 `inject` / `ctx.inject` 等待 `tools`。
+- `ctx.provide(name, value)` 返回注销函数，服务随 fiber 卸载移除；同一隔离作用域同名服务重复 provide 抛错。
+- Cordis 插件 `Config` 走 Standard Schema：`Config['~standard'].validate(config)`，不是直接调用函数。
+- `ctx.on(...)` 返回 disposer；`ctx.effect(() => cleanup)` 随 fiber 回收；`ctx.fiber.state` 的 2 是 ACTIVE。
+- `ctx.inject(deps, cb)`：服务可用时执行 cb，某个服务消失时卸载回调，再次出现时重新执行。
+
+**真实宿主验证**（2026-12-23，临时环境不入库）：本机 DSH 0.3.0-rc.4 的隔离 sandbox，装本仓库 bundle 与一个临时 smoke
+Creator（`defineCreatorPlugin` + 一个 `dsh.smoke.echo.echo` 工具）后重启 host：
+`[smoke] apply invoked … tools=true inject=['tools']` → `recorded activate`（greeting 经 config 传入、
+`factorySeen: true`）→ `factory.list()` 显示 `active`。去掉 `export const inject` 再跑一遍：`apply` 在 tools 未就绪时就进入
+（tools=false），由 apply 内的 `ctx.inject(['tools'])` 兜底延迟，之后仍看到 activate 与 `active`。
+真实 Cordis 4.2.1 的 lab（`tmp/cordis-lab`，不入库）验证了 Creator 先于 factory：本地 activate → 装 factory 后
+deactivate + 托管 activate → 卸 factory 后 deactivate + 本地 activate → 卸 Creator 后 deactivate 的完整序列。
 
 ## 6. 错误码
 
@@ -157,5 +214,6 @@ factory 宿主侧的服务实现（共享 Registry + Queue、`dsh-factory` 服�
 
 ## 7. 测试
 
-`packages/sdk/test/`：契约 12（manifest 6 + testing 6）+ 编排 24（queue 8 + registry/context 16）+
-双路径插件 5 = 41 项（`node --test`）。测试使用内存假宿主/假 Cordis ctx，不启动 DSH。
+`packages/sdk/test/`（`node --test`，共 62 项）：manifest 6 + testing 6 + queue 8 + registry 22 +
+plugin 7 + plugin-reactive 6 + factory 6 + root-plugin 1。除 root-plugin 加载根 `index.js` 外，测试用内存假宿主 /
+假 Cordis ctx，不启动 DSH。

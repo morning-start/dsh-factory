@@ -47,6 +47,44 @@ export interface CordisContextLike {
 
 const FACTORY_CAPABILITIES: CapabilityName[] = ['resources', 'services', 'config']
 
+function hasToolsService(ctx: CordisContextLike): boolean {
+  const tools = ctx.get('tools') as Partial<CordisToolsLike> | undefined
+  return tools !== undefined && tools !== null && typeof tools.register === 'function'
+}
+
+/**
+ * A live `ReadonlySet` view: DSH provides services (notably `tools`) as their
+ * own fibers activate, so availability must be sampled when asked instead of
+ * frozen when the Creator's apply happened to run.
+ */
+function createCapabilitiesView(ctx: CordisContextLike): ReadonlySet<CapabilityName> {
+  const snapshot = (): Set<CapabilityName> => {
+    const set = new Set<CapabilityName>(FACTORY_CAPABILITIES)
+    if (hasToolsService(ctx)) set.add('tools')
+    if (typeof ctx.on === 'function') set.add('events')
+    return set
+  }
+  const view = {
+    has(capability: CapabilityName): boolean {
+      if (FACTORY_CAPABILITIES.includes(capability)) return true
+      if (capability === 'tools') return hasToolsService(ctx)
+      if (capability === 'events') return typeof ctx.on === 'function'
+      return false
+    },
+    get size() {
+      return snapshot().size
+    },
+    [Symbol.iterator]: () => snapshot()[Symbol.iterator](),
+    values: () => snapshot().values(),
+    keys: () => snapshot().values(),
+    entries: () => snapshot().entries(),
+    forEach: (callback: (value: CapabilityName, value2: CapabilityName, set: ReadonlySet<CapabilityName>) => void, thisArg?: unknown) => {
+      snapshot().forEach(value => callback.call(thisArg, value, value, view))
+    },
+  }
+  return view as unknown as ReadonlySet<CapabilityName>
+}
+
 /** Normalise a raw config into the plain object `HostServices.config` promises. */
 export function asCreatorConfig(value: unknown): CreatorConfig {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -66,22 +104,17 @@ export function createContextHostServices(
   ctx: CordisContextLike,
   configFor: (creatorId: string) => CreatorConfig,
 ): HostServices {
-  const capabilities = new Set<CapabilityName>(FACTORY_CAPABILITIES)
+  const capabilities = createCapabilitiesView(ctx)
 
-  const tools = ctx.get('tools') as Partial<CordisToolsLike> | undefined
-  const hasTools = tools !== undefined && tools !== null && typeof tools.register === 'function'
-  if (hasTools) capabilities.add('tools')
-  if (typeof ctx.on === 'function') capabilities.add('events')
-
-  const toolsAdapter: HostServices['tools'] = hasTools
-    ? {
-        register: definition => (tools as CordisToolsLike).register(definition),
+  const toolsAdapter: HostServices['tools'] = {
+    register(definition) {
+      const tools = ctx.get('tools') as Partial<CordisToolsLike> | undefined
+      if (tools === undefined || tools === null || typeof tools.register !== 'function') {
+        throw new FactoryError('CAPABILITY_UNAVAILABLE', 'the tools service is not available on this host')
       }
-    : {
-        register: () => {
-          throw new FactoryError('CAPABILITY_UNAVAILABLE', 'the tools service is not available on this host')
-        },
-      }
+      return tools.register(definition)
+    },
+  }
 
   const events: HostServices['events'] = {
     on(event, handler) {

@@ -49,16 +49,20 @@
 Creator 只写：
 
 ```ts
-export const { name, Config, apply } = defineCreatorPlugin(creatorManifest, activate)
+export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManifest, activate)
 ```
 
-`apply(ctx, rawConfig)` 内部自动判断：
+`Config` 是按 Cordis 要求包装的 Standard Schema 透传（校验仍由 core 的 `manifest.configSchema` 做一次）；
+`inject` 在 `requires` 含 `tools` 时是 `['tools']`，要跟其他三个面一起重新导出（漏了也有 apply 内的
+`ctx.inject(['tools'])` 兜底）。`apply(ctx, rawConfig)` 内部自动判断：
 
 - `ctx.get('dsh-factory')` 有服务（用户装了 factory）→ `factory.register({ manifest, activate, config })`，
   用 factory 的共享 Queue / Registry / Context；`ctx.effect` 挂上注销 disposer。
 - 没有 → `createLocalHostServices(ctx, manifest, rawConfig)` 把当前 Cordis ctx 适配成 `HostServices`，
   用同一个 core 起本地 `ResourceQueue` + `CreatorRegistry`，`activateAll()` 激活；
   卸载时 `disposeAll()`。仍走同一套工具前缀、事件回收、能力检查、生命周期。
+- 两条路通过 Cordis `ctx.inject(['dsh-factory'], …)` **反应式切换**：factory 后出现 → 停本地、注册进工厂；
+  factory 消失而 Creator 仍活跃 → 回到本地；Creator 自己卸载 → 只清理。
 
 **边界**：降级模式保证“这个 Creator 自己”的编排；**跨 Creator 的协调（共享队列、统一 Registry、
 激活顺序）需要装了 factory**。没装时每个 Creator 各自有本地运行时。`defineCreatorPlugin` 选项
@@ -71,9 +75,9 @@ export const { name, Config, apply } = defineCreatorPlugin(creatorManifest, acti
 | 0 | 项目初始化（bundle 骨架、locale、market、README、checks） | 完成 |
 | 1 | 契约：类型、校验、key 规则、testing mock + 单测（原独立包） | 完成（12 项测试） |
 | 2 | 编排：ResourceQueue、CreatorRegistry、createCreatorContext + 单测（原独立包） | 完成（24 项测试） |
-| 2.5 | 合并 contract + core 为 `@morning-start/dsh-factory-sdk`；新增 `defineCreatorPlugin` 托管/降级双路径 + 单测 | 完成（+5 项，共 41 项） |
-| 3 | 根包接 DSH：HostServices 适配器、`dsh-factory` 服务、factory 侧注册/发现、真实 Creator 冒烟 | 未开始 |
-| 4 | 一个现有 Creator 试点 + 无 factory 降级路径的真实环境验证 | 未开始 |
+| 2.5 | 合并 contract + core 为 `@morning-start/dsh-factory-sdk`；新增 `defineCreatorPlugin` 托管/降级双路径 + 单测 | 完成（+5 项） |
+| 3 | 根包接 DSH：`createFactoryService` 提供 `dsh-factory` 服务、per-Creator HostServices、`ctx.inject` 反应式切换、真实 DSH sandbox 冒烟（smoke Creator，含无 `inject` 兜底） | 完成（共 62 项测试） |
+| 4 | 一个现有 Creator 试点（`dsh-plugin-creator` / `dsh-magpie-creator`）+ 无 factory 降级路径的真实环境验证 | 未开始 |
 | 5 | 发布 SDK → factory（本次不发布） | 未开始 |
 
 ## v1 明确不做
@@ -95,3 +99,4 @@ export const { name, Config, apply } = defineCreatorPlugin(creatorManifest, acti
 
 - 设计来源：对话导出 `.dsh-chat/exports/多Creator契约设计-20261223-2122.md`（不入库，仅本机参考）
 - 实现：`packages/sdk/src/`（`contract/`、`core/`、`dsh/`）、`packages/sdk/test/`
+- 参考项目（本地克隆、不入库）：`tmp/refs/dsh-plugin-creator`（0.9.0，`59a7af8`）、`tmp/refs/dsh-magpie-creator`（0.5.2，`b854da0`）

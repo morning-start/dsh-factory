@@ -9,6 +9,7 @@ dist/
 tmp/
 .debug/
 *.log
+.dsh-sandbox.json
 
 # OS noise
 .DS_Store

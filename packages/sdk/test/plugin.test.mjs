@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { defineCreatorPlugin } from '../dist/index.js'
+import { createLocalHostServices, defineCreatorPlugin } from '../dist/index.js'
 import { manifest } from './helpers.mjs'
 
 function createFakeTools() {
@@ -89,6 +89,7 @@ test('hosted mode: with a dsh-factory service the helper registers instead of ru
   const mod = defineCreatorPlugin(creatorManifest, activate)
 
   assert.equal(mod.name, 'dsh.example.alpha')
+  assert.deepEqual(mod.inject, ['tools'], 'Cordis waits for a service the manifest requires')
   // Cordis reads a Standard Schema from `Config`; our core owns validation.
   assert.equal(typeof mod.Config['~standard'].validate, 'function')
   assert.deepEqual(mod.Config['~standard'].validate({ answer: 42 }), { value: { answer: 42 } })
@@ -179,4 +180,27 @@ test('fallback mode: resources go through a local queue and the namespace is the
   await mod.apply(ctx, {})
   assert.equal(held, 'dsh.example.alpha')
   await unload()
+})
+
+test('a manifest that does not require tools declares no Cordis service dependency', () => {
+  const mod = defineCreatorPlugin(manifest({ requires: ['resources', 'config'] }), () => {})
+  assert.equal(mod.inject, undefined)
+})
+
+test('host capabilities sample services at call time instead of freezing apply-time availability', () => {
+  const services = new Map()
+  const ctx = {
+    get: name => services.get(name),
+    logger: { info() {}, warn() {}, error() {} },
+  }
+  const host = createLocalHostServices(ctx, manifest(), {})
+  assert.equal(host.capabilities.has('tools'), false)
+  assert.equal(host.capabilities.has('events'), false)
+  assert.equal(host.capabilities.has('resources'), true)
+
+  services.set('tools', { register: () => () => {} })
+  assert.equal(host.capabilities.has('tools'), true)
+  assert.ok([...host.capabilities].includes('tools'))
+  // The adapter resolves the tools service when register is called, not when built.
+  assert.equal(typeof host.tools.register({ name: 'echo' }), 'function')
 })

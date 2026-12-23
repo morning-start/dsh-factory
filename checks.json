@@ -54,6 +54,7 @@
         "pnpm-workspace.yaml",
         "pnpm-lock.yaml",
         "tsconfig.base.json",
+        ".dsh-sandbox.json",
         "tmp"
       ]
     },
