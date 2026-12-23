@@ -8,6 +8,24 @@ Generated from the `@morning-start/dsh-plugin-creator` bundle template.
 
 One Host plugin row (`dsh-factory`) that registers nothing yet.
 
+## Repository layout (design docs inside)
+
+This repository is a pnpm workspace: the DSH bundle is the root package, and two
+library packages carry the first implemented batch.
+
+- `packages/contract` — `@morning-start/dsh-factory-contract`: manifest and
+  CreatorContext types, `validateManifest`, resource-key rules, and the
+  `./testing` mock context. No `dsh.bundle`, no runtime dependency.
+- `packages/core` — `@morning-start/dsh-factory-core`: `ResourceQueue`,
+  `CreatorRegistry`, and the namespaced `CreatorContext` factory.
+- `docs/design/` — the basic design: [overview](docs/design/README.md),
+  [contract](docs/design/01-contract.md),
+  [queue and lifecycle](docs/design/02-orchestration.md),
+  [decisions](docs/design/03-decisions.md).
+
+The root `index.js` is still an empty Host row; wiring the DSH adapter is the
+next batch. Library checks: `pnpm run check` (build + `node --test`).
+
 ## Checks
 
 `checks.json` ships with this project so the rules it should not have to rediscover are already declared: relative documentation links resolve, the locale files carry the same keys, the entry and patch exist, every file in the tree is inside `package.json` `files`, and `tools/index.js` is still a module of its own rather than a barrel that a running host cannot follow.

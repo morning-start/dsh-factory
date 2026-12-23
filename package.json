@@ -19,6 +19,15 @@
     "icon.svg",
     "README.md"
   ],
+  "scripts": {
+    "build": "pnpm --filter \"./packages/*\" run build",
+    "test": "pnpm --filter \"./packages/*\" run test",
+    "check": "pnpm run build && pnpm run test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

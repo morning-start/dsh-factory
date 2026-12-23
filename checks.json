@@ -48,13 +48,22 @@
         "dsh-checks.json",
         "market.json",
         ".github/workflows/release.yml",
-        ".dsh-chat"
+        ".dsh-chat",
+        "packages",
+        "docs",
+        "pnpm-workspace.yaml",
+        "pnpm-lock.yaml",
+        "tsconfig.base.json",
+        "tmp"
       ]
     },
     {
       "id": "session:messages",
       "type": "session-message-identity",
-      "root": "."
+      "root": ".",
+      "exclude": [
+        "^tmp/"
+      ]
     },
     {
       "id": "release:pipeline",
@@ -69,17 +78,29 @@
     {
       "id": "inject:declared",
       "type": "undeclared-inject",
-      "root": "."
+      "root": ".",
+      "exclude": [
+        "^packages/",
+        "^tmp/"
+      ]
     },
     {
       "id": "depends:bare-name",
       "type": "bare-name-dependency",
-      "root": "."
+      "root": ".",
+      "exclude": [
+        "^packages/",
+        "^tmp/"
+      ]
     },
     {
       "id": "session:custom-event",
       "type": "custom-session-event",
-      "root": "."
+      "root": ".",
+      "exclude": [
+        "^packages/",
+        "^tmp/"
+      ]
     }
   ]
 }
