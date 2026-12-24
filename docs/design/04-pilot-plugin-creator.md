@@ -62,7 +62,7 @@ DSH 仍把技能挂载为独立的 `dsh-skill-filesystem` 行（`cordis.patch.ym
 - `node scripts/try-tool.mjs` → `smoke ok`；guard 13/13 个环境用例、sandbox host 2 个、override 1 个；生成的 bundle 32 pass / 1 个预期 warn
 
 真实宿主 sandbox（模型 `glm-5.3-flash · routing group`）。试点当时沿用原项目做法（patch 覆盖 `preset-cordis`，即官方创造模式）；
-合并进根插件后已改为它自己的 preset `plugin-creator` /「插件开发模式」，不再碰官方预设（见 D-011）：
+合并进根插件后已改为它自己的 preset `plugin-creator` /「dsh creator」，不再碰官方预设（见 D-011）：
 
 1. **有 factory**（sandbox `factory-pilot`：装本仓库 `@morning-start/dsh-factory` + `link:` 这个 Creator）：
    - host 启动、preset 挂载时 `factory.list()` 显示 `dsh.plugin-creator` 为 `activating` → 8 个工具注册成功、guard 返回函数（当时用临时 console.log 观测，已移除）。
@@ -91,4 +91,4 @@ DSH 仍把技能挂载为独立的 `dsh-skill-filesystem` 行（`cordis.patch.ym
 - 从 `packages/dsh-plugin-creator` 的过渡布局（`0581f8c`）改为根包内目录；`tmp/refs/dsh-plugin-creator` 删除（不再有第二份可编辑副本）。
 - 迁移后从新位置重跑：`check-project` 18 pass / 0 fail，`try-tool` smoke ok，根 `pnpm run check` 通过。
 - preset：原来 `creators/plugin-creator/cordis.patch.yml` 是覆盖官方 `preset-cordis`；根 `cordis.patch.yml` 现在只**声明自己的**
-  `preset-plugin-creator`（模式名「插件开发模式」），不碰官方预设；该子目录里的旧 patch 文件仅作历史留存。
+  `preset-plugin-creator`（模式名「dsh creator」），不碰官方预设；该子目录里的旧 patch 文件仅作历史留存。

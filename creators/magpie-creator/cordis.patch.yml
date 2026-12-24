@@ -30,7 +30,7 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: magpie
-        name: magpie 模式
+        name: magpie creator
         description: >-
           开发、调试和发布 magpie 插件：模板生成、沙箱验证、发版前检查。
         order: 5

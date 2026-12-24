@@ -2,9 +2,9 @@
 #
 # One bundle, three contributions:
 #   1. a Host row that provides the dsh-factory service (shared queue + registry);
-#   2. its own preset `plugin-creator` (模式名: 插件开发模式) with the
+#   2. its own preset `plugin-creator` (模式名: dsh creator) with the
 #      plugin-creator toolkit's tools + skills — see creators/plugin-creator;
-#   3. its own preset `magpie` (模式名: magpie 模式) with the magpie-creator
+#   3. its own preset `magpie` (模式名: magpie creator) with the magpie-creator
 #      toolkit's tools + skills — see creators/magpie-creator.
 #
 # The shipped presets are NOT patched: 创造模式 (preset-cordis), 标准模式, PTC,
@@ -23,14 +23,14 @@
     - id: dsh-factory
       name: '@morning-start/dsh-factory'
 
-# ===== creators/plugin-creator (own preset: 插件开发模式) =====
+# ===== creators/plugin-creator (own preset: dsh creator) =====
 
 - insert:
     - id: preset-plugin-creator
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: plugin-creator
-        name: 插件开发模式
+        name: dsh creator
         description: >-
           开发、检查、沙箱验证并发布 DSH 插件：工具、技能与模板。
         order: 5
@@ -189,14 +189,14 @@
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@morning-start/dsh-factory/package.json')), 'creators', 'plugin-creator', 'skills')
 
 
-# ===== creators/magpie-creator (own preset: magpie 模式) =====
+# ===== creators/magpie-creator (own preset: magpie creator) =====
 
 - insert:
     - id: preset-magpie
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: magpie
-        name: magpie 模式
+        name: magpie creator
         description: >-
           开发、调试和发布 magpie 插件：模板生成、沙箱验证、发版前检查。
         order: 5

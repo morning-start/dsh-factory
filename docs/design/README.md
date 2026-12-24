@@ -78,7 +78,7 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 | 2.5 | 合并 contract + core 为 `@morning-start/dsh-factory-sdk`；新增 `defineCreatorPlugin` 托管/降级双路径 + 单测 | 完成（+5 项） |
 | 3 | 根包接 DSH：`createFactoryService` 提供 `dsh-factory` 服务、per-Creator HostServices、`ctx.inject` 反应式切换、真实 DSH sandbox 冒烟（smoke Creator，含无 `inject` 兜底） | 完成（共 62 项测试） |
 | 4 | 现有 Creator 试点：`dsh-plugin-creator` 接入 `defineCreatorPlugin`（工具/guard 改写、契约生成与 smoke 同步改）+ 有/无 factory 两个真实 sandbox 验证 | 完成（改动已并入 `creators/plugin-creator`，见 04） |
-| 4.5 | 两个参考 Creator **拆进根插件**：`creators/plugin-creator`、`creators/magpie-creator`，各自挂在自己的 preset（`插件开发模式` / `magpie 模式`），不覆盖官方预设；均走 `defineCreatorPlugin` 并做真实 sandbox 验证 | 完成（见 05） |
+| 4.5 | 两个参考 Creator **拆进根插件**：`creators/plugin-creator`、`creators/magpie-creator`，各自挂在自己的 preset（`dsh creator` / `magpie creator`），不覆盖官方预设；均走 `defineCreatorPlugin` 并做真实 sandbox 验证 | 完成（见 05） |
 | 4.6 | SDK 拆出独立半：`workflow/*`、`infra/*`、`report` + 边界测试；creator lib 变 shim；`testing` 加 conformance 套件 | 完成（见 D-012） |
 | 5 | 发布 SDK → factory（本次不发布） | 未开始 |
 
@@ -103,4 +103,4 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 
 - 设计来源：对话导出 `.dsh-chat/exports/多Creator契约设计-20261223-2122.md`（不入库，仅本机参考）
 - 实现：`packages/sdk/src/`（`contract/`、`core/`、`dsh/`）、`packages/sdk/test/`
-- 内置 Creator 工具包在根 bundle 内：`creators/plugin-creator`（原 0.9.0 @ `59a7af8`，含试点 `33e4ad2` 的改动；preset `plugin-creator` / 插件开发模式）、`creators/magpie-creator`（原 0.5.2 @ `b854da0`；preset `magpie` / magpie 模式）；`tmp/refs/` 的克隆已删除
+- 内置 Creator 工具包在根 bundle 内：`creators/plugin-creator`（原 0.9.0 @ `59a7af8`，含试点 `33e4ad2` 的改动；preset `plugin-creator` / dsh creator）、`creators/magpie-creator`（原 0.5.2 @ `b854da0`；preset `magpie` / magpie creator）；`tmp/refs/` 的克隆已删除

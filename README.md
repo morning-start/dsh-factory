@@ -13,10 +13,10 @@ and config kept in that Creator's own Cordis scope.
 The same bundle ships two built-in Creator toolkits, each mounted in **its own preset**. Shipped presets
 (`创造模式`, `标准模式`, …) are not patched:
 
-- **`插件开发模式`** (preset id `plugin-creator`) — the DSH plugin-development toolkit: 8 tools, 5 skills,
+- **`dsh creator`** (preset id `plugin-creator`) — the DSH plugin-development toolkit: 8 tools, 5 skills,
   bundle templates, from [`creators/plugin-creator`](creators/plugin-creator) (originally
   `@morning-start/dsh-plugin-creator` 0.9.0).
-- **`magpie 模式`** (preset id `magpie`) — the Magpie plugin-development toolkit: 7 tools, 9 skills, templates,
+- **`magpie creator`** (preset id `magpie`) — the Magpie plugin-development toolkit: 7 tools, 9 skills, templates,
   from [`creators/magpie-creator`](creators/magpie-creator) (originally `@morning-start/dsh-magpie-creator` 0.5.2).
 
 Both toolkits register through `defineCreatorPlugin`: with this bundle installed they share the factory's queue and
@@ -29,7 +29,7 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
 `creators/`.
 
 - root — `@morning-start/dsh-factory`: `index.js` (Host plugin, mounts the `dsh-factory` service),
-  `cordis.patch.yml` (the Host row + the two preset declarations `插件开发模式` and `magpie 模式`),
+  `cordis.patch.yml` (the Host row + the two preset declarations `dsh creator` and `magpie creator`),
   `creators/plugin-creator` and `creators/magpie-creator` (tools, skills, templates, lib, tests, docs).
 - `packages/sdk` — `@morning-start/dsh-factory-sdk`: one package with a hosted
   half and a standalone half.
