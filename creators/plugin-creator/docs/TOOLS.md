@@ -20,6 +20,7 @@ README 讲能力，这个文件讲**具体是哪个工具、什么参数、边�
 | 发布之后：单步 npm 发布 / 传播核对 / GitHub Release / 市场条目 | —（只走 CLI，因为都在推送之后） | `scripts/release.mjs publish\|verify\|gh-release\|market` |
 | 按方案生成任意结构化内容 | `dsh_plugin_new` 的 `recipe` 参数 | `scripts/new-bundle.mjs --recipe` |
 | 结构规范检查（方案自带规则） | `dsh_plugin_check` 的规则段 + `lib/rules.js` | `scripts/try-generate.mjs` |
+| 给要支持第三方接入的插件设计 SDK 与官方实现 | 技能 `dsh-plugin-sdk`（负责判断） | — |
 
 ## 工具
 
@@ -284,6 +285,7 @@ dsh-sandbox list --json               # 同理
 | `dsh-plugin-sandbox` | 用哪个沙盒、何时重建、测试阶梯、什么算「验过」、哪些验不到 | 不起实例（那是工具的事） |
 | `dsh-plugin-fix-error` | 按 `errors/` 卡片认领错误、跑规则拿坐标、修完怎么算验过 | 不写卡片正文（那是 `errors/` 的事） |
 | `dsh-plugin-npm` | 账号与 registry 那一侧：首次引导、`npm trust` 配/查/撤销、token 与 OIDC 谁优先、dist-tag、`deprecate`、报错反查 | 不管打包与演练（`dsh_plugin_release` 的事） |
+| `dsh-plugin-sdk` | 给插件做 SDK 与官方实现、支持第三方接入：四样东西分界（kit / 接入半 / 宿主运行时 / 内置实现）、两个目标、端口与契约、流程与生命周期、测试套件、狗粮与 import 边界 | 不写具体业务实现，不替产品决定要不要做 SDK |
 
 ## 回归脚本
 
