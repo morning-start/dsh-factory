@@ -6,6 +6,9 @@
  * rules as the real one, plus the manifest validator re-exported for CI use.
  */
 
+import { existsSync, readFileSync } from 'node:fs'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { isSharedKey, qualifyKey, sharedKeyName } from './contract/keys.js'
 import type {
   CapabilityName,
@@ -229,4 +232,93 @@ export async function checkCreatorConformance(
   }
 
   return { ok: problems.length === 0, problems, tools: [...ctx.mock.tools.keys()] }
+}
+
+/** Result of checking a packaged Creator; `applicable` is false for a plain bundle. */
+export interface CreatorPackageConformanceResult extends CreatorConformanceResult {
+  readonly applicable: boolean
+  /** The exported module (relative to the package) that supplied manifest + activateCreator. */
+  readonly entry?: string
+}
+
+interface PackageJsonShape {
+  readonly exports?: unknown
+  readonly main?: string
+  readonly dependencies?: Record<string, string>
+  readonly peerDependencies?: Record<string, string>
+}
+
+function collectModuleTargets(value: unknown, into: string[]): void {
+  if (typeof value === 'string') {
+    if (/\.(?:m?js|cjs)$/.test(value)) into.push(value)
+    return
+  }
+  if (value !== null && typeof value === 'object') {
+    for (const nested of Object.values(value as Record<string, unknown>)) collectModuleTargets(nested, into)
+  }
+}
+
+/**
+ * Import a packaged Creator and run {@link checkCreatorConformance} on it.
+ *
+ * Only packages that declare `@morning-start/dsh-factory-sdk` are considered.
+ * Every module target in `exports` (plus `main`) is scanned cheaply first: a
+ * module is imported only when its text mentions both `manifest` and
+ * `activateCreator`, so a plain DSH plugin entry is never executed merely to
+ * discover it is not a Creator. A Creator module is one that exports an object
+ * `manifest` and a function `activateCreator`.
+ *
+ * Returns `{ applicable: false, ok: true, problems: [], tools: [] }` for a
+ * package that does not look like a Creator at all.
+ */
+export async function checkCreatorPackage(directory: string): Promise<CreatorPackageConformanceResult> {
+  const root = resolve(directory)
+  let pkg: PackageJsonShape
+  try {
+    pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as PackageJsonShape
+  } catch {
+    return { applicable: false, ok: true, problems: [], tools: [] }
+  }
+  const deps: Record<string, string | undefined> = { ...pkg.dependencies, ...pkg.peerDependencies }
+  if (typeof deps['@morning-start/dsh-factory-sdk'] !== 'string') {
+    return { applicable: false, ok: true, problems: [], tools: [] }
+  }
+
+  const targets: string[] = []
+  collectModuleTargets(pkg.exports, targets)
+  if (typeof pkg.main === 'string') targets.push(pkg.main)
+
+  const loadProblems: string[] = []
+  for (const target of new Set(targets)) {
+    const full = resolve(root, target)
+    const relToRoot = relative(root, full)
+    if (relToRoot === '' || relToRoot.startsWith('..') || isAbsolute(relToRoot)) continue
+    if (!existsSync(full)) continue
+    let text: string
+    try {
+      text = readFileSync(full, 'utf8')
+    } catch {
+      continue
+    }
+    if (!/\bmanifest\b/.test(text) || !/\bactivateCreator\b/.test(text)) continue
+    let loaded: Record<string, unknown>
+    try {
+      loaded = (await import(pathToFileURL(full).href)) as Record<string, unknown>
+    } catch (error) {
+      loadProblems.push(`${target}: ${error instanceof Error ? error.message : String(error)}`)
+      continue
+    }
+    if (loaded.manifest !== undefined && typeof loaded.activateCreator === 'function') {
+      const result = await checkCreatorConformance({
+        manifest: loaded.manifest as CreatorManifest,
+        activate: loaded.activateCreator as (ctx: CreatorContext, config: CreatorConfig) => unknown,
+      })
+      return { ...result, applicable: true, entry: relToRoot.split('\\').join('/') }
+    }
+  }
+
+  if (loadProblems.length > 0) {
+    return { applicable: true, ok: false, problems: loadProblems, tools: [] }
+  }
+  return { applicable: false, ok: true, problems: [], tools: [] }
 }

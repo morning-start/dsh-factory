@@ -4,6 +4,8 @@ import { inspectBundle } from '../lib/bundle-check.js'
 import { RULE_TYPES, runProjectChecks } from '../lib/checks.js'
 import { renderCheck } from './shared.js'
 import { join } from 'node:path'
+import { createReport, formatFindings } from '@morning-start/dsh-factory-sdk/report'
+import { checkCreatorPackage } from '@morning-start/dsh-factory-sdk/testing'
 
 export const projectCheck = {
   name: 'dsh_project_check',
@@ -60,21 +62,22 @@ export const projectCheck = {
     render: (_args, value) => [{ type: 'text', text: renderProjectChecks(value) }],
   },
   async execute(args) {
-    return await runProjectChecks(String(args.path), {
+    const result = await runProjectChecks(String(args.path), {
       config: args.config === undefined ? undefined : String(args.config),
       only: Array.isArray(args.only) ? args.only.map(String) : undefined,
       update: args.update === true,
     })
+    // `ok`, `summary` and `checks` come from the shared report shape, so a tool
+    // result and a plain SDK consumer speak the same vocabulary.
+    const report = createReport(result.checks)
+    return { ...result, ok: report.ok, summary: report.summary, checks: report.findings }
   },
 }
 
 export function renderProjectChecks(value) {
   const lines = [`${value.target} — ${value.summary.pass} pass, ${value.summary.warn} warn, ${value.summary.fail} fail`]
   lines.push(`checks: ${value.source}`)
-  for (const check of value.checks) {
-    if (check.status === 'pass') continue
-    lines.push(`${check.status.toUpperCase()} ${check.id}: ${check.message}`)
-  }
+  for (const line of formatFindings(value.checks)) lines.push(line)
   if (value.summary.fail === 0) lines.push('Every declared check passed.')
   return lines.join('\n')
 }
@@ -89,7 +92,7 @@ export function renderProjectChecks(value) {
 export const pluginCheck = {
   name: 'dsh_plugin_check',
   description:
-    'Check a DSH bundle directory for the structural problems that make installation, activation, or display fail: manifest fields, the declared bundle patch, exported locale and icon resources, the entry module, declared detail documents, and the packaged file whitelist. Read-only; it never changes the directory.',
+    'Check a DSH bundle directory for the structural problems that make installation, activation, or display fail: manifest fields, the declared bundle patch, exported locale and icon resources, the entry module, declared detail documents, and the packaged file whitelist. When the package declares @morning-start/dsh-factory-sdk, it also imports an exported Creator entry (manifest + activateCreator) and runs the Creator conformance check: manifest validity, activation on a mock context, and idempotent deactivate. Never writes; the conformance step executes the package\'s exported Creator module.',
   parameters: {
     type: 'object',
     properties: {
@@ -133,6 +136,21 @@ export const pluginCheck = {
     render: (_args, value) => [{ type: 'text', text: renderCheck(value) }],
   },
   async execute(args) {
-    return await inspectBundle(String(args.path))
+    const directory = String(args.path)
+    const report = await inspectBundle(directory)
+    const conformance = await checkCreatorPackage(directory)
+    if (!conformance.applicable) return report
+    const checks = [
+      ...report.checks.filter(check => check.id !== 'creator:conformance'),
+      {
+        id: 'creator:conformance',
+        status: conformance.ok ? 'pass' : 'fail',
+        message: conformance.ok
+          ? `Creator conformance passed (entry ${conformance.entry ?? '?'}, ${conformance.tools.length} tool(s)): manifest valid, activation succeeded, deactivate is idempotent`
+          : `Creator conformance failed: ${conformance.problems.join('; ')}`,
+      },
+    ]
+    const built = createReport(checks)
+    return { target: report.target, ok: built.ok, summary: built.summary, checks: built.findings }
   },
 }

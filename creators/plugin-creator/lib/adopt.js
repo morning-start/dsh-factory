@@ -1,76 +1,33 @@
 /**
- * Adopt: bring an existing plugin project up to the standard, without rewriting
- * the parts of it that are the owner's.
- *
- * This is the "already written" half of the creator: `dsh_plugin_new` starts a
- * project, this one normalises one that exists. The engine is `lib/conform.js`
- * and the standard is `lib/standard.js`; what lives here is the vocabulary the
- * two fronts (tool and CLI) have always used — `auditProject`, `planAdoption`,
- * `applyAdoption` — kept so the contract does not churn every time the engine
- * learns something.
- *
- * The split that keeps this honest:
- *
- * - **auto** — deterministic, idempotent, never overwrites: a `repository` field
- *   derived from the git remote, the release workflow, a starter `checks.json`
- *   containing only rules the project already passes, `.gitignore` entries, a
- *   `market.json` draft, and the template skeletons for files that are absent.
- * - **decide** — a real choice the project owner has to make (which preset a tool
- *   belongs to, whether it needs a client half, whether it is published at all).
- * - **manual** — report only: patch drift after a DSH upgrade, locale keys that
- *   disagree, a market line that fails its own rules.
+ * Thin wrapper: the adoption vocabulary lives in the SDK. This supplies the DSH
+ * bundle scheme's product assets so existing tools and scripts keep their
+ * defaults.
  */
 
-import { applyConformance, auditConformance, planConformance, workingTreeState } from './conform.js'
+import * as sdk from '@morning-start/dsh-factory-sdk/workflow/adopt'
+import { PRESET_PATCH, TEMPLATE_DIR, WORKFLOW_MARKER, WORKFLOW_TEMPLATE } from './bundle-assets.js'
 
-export { workingTreeState }
-
-/**
- * Audit a directory: the standard, the bundle check, and the git state.
- * Read-only; the caller decides what to do with it.
- *
- * @returns {Promise<{directory: string, manifest: object, shape: object, bundle: object,
- *   remote: string|undefined, tree: object, present: object[], missing: object[],
- *   gaps: object[], items: object[], summary: object, conformance: object}>}
- */
-export async function auditProject(directory) {
-  const audit = await auditConformance(directory)
-  const present = []
-  const missing = []
-  for (const entry of audit.items) {
-    if (!entry.id.startsWith('file:')) continue
-    const path = entry.id.slice('file:'.length)
-    ;(entry.status === 'pass' ? present : missing).push({ path, why: entry.why })
-  }
-  const gaps = audit.items
-    .filter(entry => entry.status !== 'pass' && entry.action === undefined)
-    .map(entry => ({ id: entry.id, detail: entry.detail }))
-  return { ...audit, conformance: audit, present, missing, gaps }
+const assets = {
+  templateDir: TEMPLATE_DIR,
+  presetSource: PRESET_PATCH,
+  workflowTemplate: WORKFLOW_TEMPLATE,
+  workflowMarker: WORKFLOW_MARKER,
 }
 
-/**
- * Turn an audit into a plan. Pure: no writes, so a dry run costs nothing.
- * @param {string} directory - the project directory.
- * @param {object} [audit] - an audit already taken, to avoid reading the project twice.
- */
-export async function planAdoption(directory, audit) {
-  const source = audit?.conformance ?? (await auditConformance(directory))
-  return planConformance(source)
+export { workingTreeState } from '@morning-start/dsh-factory-sdk/workflow/adopt'
+
+export async function auditProject(directory, options = {}) {
+  return sdk.auditProject(directory, { ...assets, ...options })
 }
 
-/**
- * Apply the auto actions. Every write is create-only or append-only, except a
- * file this toolkit can prove it generated (see `lib/conform.js`).
- */
+export async function planAdoption(directory, audit, options = {}) {
+  return sdk.planAdoption(directory, audit, { ...assets, ...options })
+}
+
 export async function applyAdoption(directory, plan, options = {}) {
-  return applyConformance(plan, options)
+  return sdk.applyAdoption(directory, plan, { ...assets, ...options })
 }
 
-/** audit → plan → apply, the shape both fronts call. */
 export async function adopt(directory, options = {}) {
-  const audit = await auditProject(directory)
-  const plan = await planAdoption(directory, audit)
-  if (options.planOnly === true) return { plan, applied: undefined }
-  const result = await applyAdoption(directory, plan, options)
-  return { plan, result }
+  return sdk.adopt(directory, { ...assets, ...options })
 }

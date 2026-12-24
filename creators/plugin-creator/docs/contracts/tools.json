@@ -169,7 +169,7 @@
     },
     {
       "name": "dsh.plugin-creator.dsh_plugin_check",
-      "description": "Check a DSH bundle directory for the structural problems that make installation, activation, or display fail: manifest fields, the declared bundle patch, exported locale and icon resources, the entry module, declared detail documents, and the packaged file whitelist. Read-only; it never changes the directory.",
+      "description": "Check a DSH bundle directory for the structural problems that make installation, activation, or display fail: manifest fields, the declared bundle patch, exported locale and icon resources, the entry module, declared detail documents, and the packaged file whitelist. When the package declares @morning-start/dsh-factory-sdk, it also imports an exported Creator entry (manifest + activateCreator) and runs the Creator conformance check: manifest validity, activation on a mock context, and idempotent deactivate. Never writes; the conformance step executes the package's exported Creator module.",
       "parameters": {
         "type": "object",
         "properties": {

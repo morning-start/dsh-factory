@@ -17,7 +17,7 @@ halves with a one-way dependency between them:
 | `.` (root) | everything from the hosted half (`contract`, `core`, `dsh`) |
 | `./contract` | manifest and `CreatorContext` types, `validateManifest`, resource-key rules, error codes, protocol version |
 | `./core` | `ResourceQueue`, `CreatorRegistry`, `createCreatorContext` — for someone embedding their own host |
-| `./testing` | `createMockContext`, `validateManifest`, `checkCreatorConformance` |
+| `./testing` | `createMockContext`, `validateManifest`, `checkCreatorConformance`, `checkCreatorPackage` |
 | `./report` | `Finding` / `Report` / `StepResult` types and pure helpers (`createReport`, `summarizeFindings`, `failuresOf`, `formatFinding`, `formatFindings`) |
 | `./workflow/*` | the development workflow modules (see below) |
 | `./infra/*` | low-level helpers shared by workflow modules (`fs-walk`, `path-guard`) |
@@ -28,7 +28,7 @@ halves with a one-way dependency between them:
 |---|---|
 | `release` | npm release readiness, version bump, `npm pack` surface, publish, verify, GitHub Release, rehearse |
 | `ship` | the ordered post-push pipeline: check → pack → publish → release → verify |
-| `repo` | GitHub repository setup/alignment (`gh repo create/edit`, topic, visibility, `repository` field) |
+| `repo` | GitHub repository setup/alignment: `planRepository` / `createRepository` / `updateRepository` (plan first, injectable exec, per-step report) plus the compact `handleRepo` / `githubSlug` pair with a configurable `topic` |
 | `market` | DSH plugin-market entry: build, validate, render, repository checks |
 | `checks` | `checks.json` project-check runner |
 | `rules` | the rule engine + the domain rule implementations |
@@ -36,6 +36,11 @@ halves with a one-way dependency between them:
 | `bundle-check` | read-only structural check of a DSH bundle (manifest, patch, locale/icon exports, skills, privacy, capabilities) |
 | `errors-card` | parse and validate the `errors/` card format |
 | `generate` | recipe-driven template generator (the generic engine) |
+| `scaffold` | the DSH bundle scheme: recipe-driven bundle generation; callers pass `recipe` and (for preset scope) `presetSource` — no product path is baked in |
+| `standard` | the DSH bundle standard data: required files, rules, standard version, manifest items |
+| `conform` | audit a project against the DSH bundle standard, plan and apply normalisation; callers inject `templateDir`, `workflowTemplate`, `workflowMarker` and `presetSource` |
+| `adopt` | the adoption vocabulary over `conform`: `auditProject`, `planAdoption`, `applyAdoption`, `adopt` |
+| `privacy` | `scanPrivacy(root, { authorEmails, include })` — credential, home-path and author-email scan with redacted findings |
 | `sandbox` | isolated DSH sandbox lifecycle (create/start/stop/status/doctor/update/rename/remove/http/seed/model) |
 | `test-model` | capture the user's test model once and apply it to new sandboxes |
 | `ui` | headless-browser (CDP) screenshots, assertions and real input for a sandbox page |
@@ -92,10 +97,14 @@ These modules do not import `contract`, `core`, `dsh`, Cordis, DSH or any
 third-party package (a test — `test/boundary.test.mjs` — scans the import
 graph and fails when that boundary is crossed). They do not do anything at
 import time and take all paths/options as arguments; product-specific template
-and preset files stay in the product package, not here. The DSH bundle
-"scheme" itself (`scaffold`, `standard`, `conform`, `adopt`) remains in
-`creators/plugin-creator/lib` because it is tied to the shipped DSH preset
-block and templates; it calls into these SDK modules through thin wrappers.
+and preset files stay in the product package, not here.
+
+That includes the DSH bundle scheme (`scaffold` / `standard` / `conform` /
+`adopt`): the engines live here but take the product assets as options —
+`recipe` (the recipe directory), `presetSource` (the cordis.patch.yml holding
+the shipped preset block), `templateDir`, `workflowTemplate` and
+`workflowMarker`. `creators/plugin-creator/lib/bundle-assets.js` names those
+files, and the creator's `lib/` modules are thin wrappers over this SDK.
 
 ## Host side
 
@@ -111,5 +120,14 @@ activates in `(priority, id)` order, logs activation failures once, and exposes
 manifest, activates the Creator on a mock context, checks the returned handle
 is well-formed, and calls `deactivate` twice (the contract requires it to be
 idempotent). It returns `{ ok, problems, tools }` as data.
+
+`checkCreatorPackage(directory)` does the same for a package on disk: only
+packages that declare `@morning-start/dsh-factory-sdk` are considered; it scans
+the package's `exports` (plus `main`) cheaply first and imports only a module
+whose text mentions both `manifest` and `activateCreator`. The result is
+`{ applicable, ok, problems, tools, entry? }`; `applicable: false` means the
+package is not a factory Creator. `dsh_plugin_check` uses it to append a
+`creator:conformance` check, and `dsh_project_check` builds its `ok` / `summary`
+/ `checks` through `createReport` from `./report`.
 
 The full design is in `docs/design/` in the repository.

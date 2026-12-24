@@ -37,6 +37,8 @@ README 讲能力，这个文件讲**具体是哪个工具、什么参数、边�
 
 查这些：清单字段、`dsh.bundle.patch` 声明、locale / 图标导出、入口模块、详情文档、`files` 白名单、patch 里的相对模块名，以及**隐私**与**安全**两组（见下）。
 
+**Creator conformance**：包声明了 `@morning-start/dsh-factory-sdk` 时，还会扫 `exports` / `main` 里的模块，找导出 `manifest` 与 `activateCreator` 的那个；对它在 mock `CreatorContext` 上跑 `checkCreatorConformance`（manifest 校验 → 激活 → `deactivate` 两次验证幂等），追加一条 `creator:conformance`（pass / fail）。候选模块只有文本同时提到 `manifest` 和 `activateCreator` 才会被 import，且这一步会执行包导出的 Creator 模块——不是纯静态扫描。不是 Creator 的包不会多出这条。
+
 #### 隐私（默认开启，不需要项目声明）
 
 | 检查 | 级别 | 查什么 |
@@ -203,6 +205,8 @@ dsh-sandbox list --json               # 同理
 ### `dsh_project_check`
 
 跑项目自己在 `checks.json`（或 `dsh-checks.json`）里声明的规则。**只读**，逐条给 pass/warn/fail。
+
+`ok` / `summary` / `checks` 由 SDK 的 `createReport` 生成（`packages/sdk/src/report.ts`），文本用 `formatFindings` 渲染，与 SDK 其它报告同形。
 
 | 参数 | 说明 |
 |---|---|

@@ -80,6 +80,7 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 | 4 | 现有 Creator 试点：`dsh-plugin-creator` 接入 `defineCreatorPlugin`（工具/guard 改写、契约生成与 smoke 同步改）+ 有/无 factory 两个真实 sandbox 验证 | 完成（改动已并入 `creators/plugin-creator`，见 04） |
 | 4.5 | 两个参考 Creator **拆进根插件**：`creators/plugin-creator`、`creators/magpie-creator`，各自挂在自己的 preset（`dsh creator` / `magpie creator`），不覆盖官方预设；均走 `defineCreatorPlugin` 并做真实 sandbox 验证 | 完成（见 05） |
 | 4.6 | SDK 拆出独立半：`workflow/*`、`infra/*`、`report` + 边界测试；creator lib 变 shim；`testing` 加 conformance 套件 | 完成（见 D-012） |
+| 4.7 | bundle scheme 参数化下沉 SDK（模板/预设/workflow 模板由 wrapper 注入）；magpie repo/privacy 并入 SDK；`dsh_project_check` 走 `createReport`、`dsh_plugin_check` 加 `creator:conformance` | 完成（见 D-014） |
 | 5 | 发布 SDK → factory（本次不发布） | 未开始 |
 
 ## v1 明确不做

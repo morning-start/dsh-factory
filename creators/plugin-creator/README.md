@@ -93,7 +93,9 @@ templates/bundle/
   *.tpl                每个变体一个文件；永远不当作代码求值
 @morning-start/dsh-factory-sdk/workflow/generate.js  通用引擎：变量 → 文件 → 规则（在 SDK）
 @morning-start/dsh-factory-sdk/workflow/rules.js     声明式结构检查（在 SDK）
-lib/scaffold.js        bundle 方案：derive 钩子 + 深度 bundle 检查（DSH 方案，留本包）
+@morning-start/dsh-factory-sdk/workflow/scaffold.js  bundle 方案：derive 钩子 + 深度 bundle 检查（在 SDK）
+lib/bundle-assets.js   本包的产品资产路径：模板目录、cordis.patch.yml、workflow 模板与 marker
+lib/scaffold.js        薄 wrapper：给 SDK 的 scaffold 注入上面这些路径
 ```
 
 引擎对「插件」一无所知——这正是「新方案是一个目录」的由来：描述变量、映射文件、声明不变量，已有入口原样驱动它。
@@ -114,7 +116,7 @@ JSON 也由模板渲染，`{{name|json}}` 负责转义，于是「生成什么�
 
 | 层 | 职责 |
 |---|---|
-| **引擎**（SDK 的 `workflow/` + `infra/`；本包 `lib/` 只剩 DSH bundle scheme 与 re-export shim） | 纯粹、无依赖、可测，不知道插件是什么 |
+| **引擎**（SDK 的 `workflow/` + `infra/`；本包 `lib/` 只剩注入产品资产路径的 wrapper 与 re-export shim） | 纯粹、无依赖、可测，不知道插件是什么 |
 | **方案**（`templates/`） | 把结构当数据：变量、文件映射、条件、规则 |
 | **两个前台** | 面向 agent 的工具 + 面向人的 CLI，共用同一引擎，谁都不用重写 |
 | **一个 skill** | 引擎不该编码的判断：问什么、定什么、什么算验证过 |
@@ -180,13 +182,11 @@ package.json          bundle 清单：exports、files、dsh.bundle.patch
 cordis.patch.yml      patch 层：创造模式预设覆写（无 Host 行）
 index.js              Host 半边：今天不被任何行挂载，不注册东西
 tools/index.js        预设作用域半边：工具与安装守卫
-lib/scaffold.js       bundle 方案（derive 钩子 + 深度检查）
-lib/standard.js        标准的唯一写法：文件、规则、清单要求（模板与规范化共用）
-lib/conform.js         规范化引擎：认形状、量标准、出计划（auto/decide/manual）、施加 auto
-lib/adopt.js           规范化的前台：audit / plan / apply 两个入口共用的词汇
-lib/*.js              其余文件是 re-export shim，实现已搬到 SDK：
-                      workflow/{bundle-check,generate,rules,rule-types,errors-card,sandbox,ui,checks,
-                      release,ship,market,repo,test-model}、infra/{fs-walk,path-guard}
+lib/bundle-assets.js  产品资产路径：templates/bundle、cordis.patch.yml、workflow 模板与 marker
+lib/*.js              全部是薄 wrapper / re-export shim，实现在 SDK：
+                      workflow/{scaffold,standard,conform,adopt,bundle-check,generate,rules,rule-types,
+                      errors-card,sandbox,ui,checks,release,ship,market,repo,test-model}、
+                      infra/{fs-walk,path-guard}
 templates/bundle/     bundle 方案：recipe.json + 每个变体一个模板
 skills/               挂进本预设的 5 个 skill（new / sandbox / fix-error / npm / sdk）
 errors/               已知错误：卡片（六字段）+ 正文，一条一个文件

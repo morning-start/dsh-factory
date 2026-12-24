@@ -146,3 +146,15 @@
 - **不变**：preset id、preset 行 id、creator id（`dsh.plugin-creator` / `dsh.magpie-creator`）、工具前缀、目录名（`creators/plugin-creator` / `creators/magpie-creator`）、包名都不动——只改显示名。
 - **同步**：根 `cordis.patch.yml`（生效的预设声明）+ `creators/magpie-creator/cordis.patch.yml`（历史留存副本）、两个 README、magpie 的 `package.json` / `market.json` 文案、`docs/design/*` 里的模式名引用。
 - **验证**：重启 sandbox 后，新会话模式选择器显示 `dsh creator` 与 `magpie creator`；工具前缀仍为 `dsh.plugin-creator.*` / `dsh.magpie-creator.*`。
+
+## D-014 bundle scheme 参数化下沉；magpie repo/privacy 并入；report 与 conformance 接入工具
+
+- **bundle scheme 参数化**：`scaffold` / `standard` / `conform` / `adopt` 的实现搬进 `packages/sdk/src/workflow/`（creator 的 `lib/*.js` 全部是 wrapper / shim）。SDK 不再从 `import.meta.url` 推产品路径：
+  - `scaffold(options)` 必传 `options.recipe`；preset 变体必传 `options.presetSource`（`cordis.patch.yml`）；`bundleRecipe(directory)` 必传目录；`shippedPresetBlock` 以闭包读取调用方传入的 preset 源。
+  - `auditConformance(directory, { workflowTemplate, workflowMarker })`；`applyConformance(plan, { templateDir, presetSource, workflowTemplate, workflowMarker })`；`renderWorkflow(templatePath)` 必传模板路径；`renderTemplate` 调 `scaffold({ …, recipe, presetSource })`。
+  - `adopt` 的四个入口把 options 透传给 conform。
+  - 产品资产路径集中在 `creators/plugin-creator/lib/bundle-assets.js`；`lib/scaffold|conform|adopt.js` 是注入这些默认值的 wrapper，`lib/standard.js` 是 shim。生成 `checks.json` 的 description 改为不含具体包名的通用措辞。
+- **magpie 并入**：`creators/magpie-creator/lib/privacy.mjs` → SDK `workflow/privacy.js`（原路径变 shim）；`repo.mjs` 的 `githubSlug` / `handleRepo` 移入 SDK `workflow/repo.js`，`handleRepo` 的 `topic` 可配置（默认 `dsh-plugin`）；magpie 的 `lib/repo.mjs` 变成包装，传入 `TOPIC='magpie-plugin'`。
+- **report / conformance 接入工具**：`dsh_project_check` 的 `execute` 用 `createReport` 得到 `ok/summary/checks`，`renderProjectChecks` 用 `formatFindings` 渲染；`dsh_plugin_check` 追加 `creator:conformance`（`checkCreatorPackage`：只看声明 SDK 依赖的包，扫 exports / main 的候选模块，文本同时提到 `manifest` 与 `activateCreator` 才 import；通过则 pass，问题并入 fail），并通过 `createReport` 重算 summary；工具描述与 `docs/contracts/tools.json` 同步重生成。
+- **测试**：SDK 测试 71 → 80（新增 `checkCreatorPackage` 5 项、workflow 参数化 / handleRepo 4 项）；`try-conform` / `try-adopt` / `try-generate` / `try-tool` 全绿；magpie 179 项全绿；plugin-creator 14 个 `try-*` 全绿、`check-project` 18/18。
+- **注意**：`dsh_plugin_check` 的 conformance 步骤会 import 并激活 Creator（mock 上下文），不再纯静态；只对声明 SDK 依赖且导出 Creator 的包发生。

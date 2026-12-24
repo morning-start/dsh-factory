@@ -40,15 +40,17 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
     when the factory is absent, switching reactively as the service appears or
     disappears), `createFactoryService` (the host service mounted by
     `index.js`), and `./testing` (`createMockContext`, `validateManifest`,
-    `checkCreatorConformance`).
+    `checkCreatorConformance`, `checkCreatorPackage`).
   - Standalone half: `./workflow/*` (`release`, `ship`, `repo`, `market`,
     `checks`, `rules`, `rule-types`, `bundle-check`, `errors-card`, `generate`,
-    `sandbox`, `test-model`, `ui`), `./infra/*` (`fs-walk`, `path-guard`) and
-    `./report`. These import only Node built-ins and never touch `contract` /
-    `core` / `dsh`, Cordis or DSH — a boundary test (`test/boundary.test.mjs`)
-    guards that. The DSH bundle scheme (`scaffold`, `standard`, `conform`,
-    `adopt`) stays in `creators/plugin-creator/lib` because it is tied to the
-    shipped preset block and templates.
+    `scaffold`, `standard`, `conform`, `adopt`, `privacy`, `sandbox`,
+    `test-model`, `ui`), `./infra/*` (`fs-walk`, `path-guard`) and `./report`.
+    These import only Node built-ins and never touch `contract` / `core` /
+    `dsh`, Cordis or DSH — a boundary test (`test/boundary.test.mjs`) guards
+    that. The bundle scheme's product assets (templates, shipped preset patch,
+    workflow template + marker) are named in
+    `creators/plugin-creator/lib/bundle-assets.js`; the creator's `lib/*.js`
+    are thin wrappers that inject those paths.
 - `docs/design/` — the basic design: [overview](docs/design/README.md),
   [contract](docs/design/01-contract.md),
   [queue and lifecycle](docs/design/02-orchestration.md),
@@ -56,7 +58,7 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
   [pilot](docs/design/04-pilot-plugin-creator.md),
   [magpie toolkit](docs/design/05-migrate-magpie-creator.md).
 
-Checks: `pnpm run check` (build + `node --test`: SDK 71 + Magpie 179), `dsh_plugin_check` and `dsh_project_check`.
+Checks: `pnpm run check` (build + `node --test`: SDK 80 + Magpie 179), `dsh_plugin_check` and `dsh_project_check`.
 The toolkit subfolders keep their own suites: `creators/plugin-creator` (`scripts/check-project.mjs`,
 `scripts/try-tool.mjs`) and `creators/magpie-creator` (`scripts/check-project.mjs`).
 
