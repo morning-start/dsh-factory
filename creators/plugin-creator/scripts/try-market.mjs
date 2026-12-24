@@ -4,7 +4,7 @@
 //   node scripts/try-market.mjs
 
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, existsSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildEntry, CATEGORIES, checkRepository, entrySlug, renderEntry, validateEntry } from '../lib/market.js'
@@ -144,7 +144,16 @@ try {
   check('a derived entry renders', renderEntry(entry).includes('name: owner/dsh-plugin-fixture'))
 
   console.log('\nthis repository')
-  const own = buildEntry(repo)
+  // Inside the monorepo this checkout may have no GitHub origin of its own, so
+  // give a copy of the real package.json / market / locale a fixture remote.
+  const ownDir = join(work, 'self')
+  mkdirSync(join(ownDir, 'locale'), { recursive: true })
+  for (const rel of ['package.json', 'market.json', 'locale/en.json', 'locale/zh.json']) {
+    if (existsSync(join(repo, rel))) cpSync(join(repo, rel), join(ownDir, rel))
+  }
+  execFileSync('git', ['init', '-q'], { cwd: ownDir })
+  execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/morning-start/dsh-plugin-creator.git'], { cwd: ownDir })
+  const own = buildEntry(ownDir)
   const ownValidation = validateEntry(own.entry)
   check('this repository produces a valid entry', ownValidation.ok === true, JSON.stringify(ownValidation.checks.filter(item => item.status === 'fail')))
   check('the category is a published one', CATEGORIES.includes(own.entry.category))

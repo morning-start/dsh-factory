@@ -169,3 +169,64 @@ export function createMockContext(manifest: CreatorManifest, options: MockContex
     mock,
   }
 }
+
+/** Input to {@link checkCreatorConformance}. */
+export interface CreatorConformanceInput {
+  readonly manifest: CreatorManifest
+  readonly activate: (ctx: CreatorContext, config: CreatorConfig) => unknown
+  readonly config?: CreatorConfig
+}
+
+/** What a conformance run observed, as data instead of a thrown error. */
+export interface CreatorConformanceResult {
+  readonly ok: boolean
+  readonly problems: readonly string[]
+  /** Qualified tool names registered by the Creator during `activate`. */
+  readonly tools: readonly string[]
+}
+
+/**
+ * Check a Creator module against the contract without a host.
+ *
+ * Runs `validateManifest`, activates the Creator on a mock context, verifies
+ * the activation result is well-formed, and calls `deactivate` twice to check
+ * it is idempotent (the contract requires that). Problems are returned as
+ * data; deciding whether a non-empty list fails a build is the caller's call.
+ */
+export async function checkCreatorConformance(
+  input: CreatorConformanceInput,
+): Promise<CreatorConformanceResult> {
+  const validation = validateManifest(input.manifest)
+  if (!validation.ok) {
+    return { ok: false, problems: [...validation.errors], tools: [] }
+  }
+
+  const ctx = createMockContext(input.manifest, { config: input.config ?? {} })
+  let handle: unknown
+  try {
+    handle = await input.activate(ctx, ctx.config)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return { ok: false, problems: [`activate threw: ${message}`], tools: [...ctx.mock.tools.keys()] }
+  }
+
+  const problems: string[] = []
+  if (handle !== undefined && handle !== null) {
+    const candidate = handle as { deactivate?: unknown }
+    if (typeof candidate.deactivate !== 'function') {
+      problems.push('activate returned a value without a deactivate() function (return the handle or nothing)')
+    } else {
+      const deactivate = candidate.deactivate as () => void | Promise<void>
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        try {
+          await deactivate.call(handle)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          problems.push(`deactivate #${attempt} threw: ${message}`)
+        }
+      }
+    }
+  }
+
+  return { ok: problems.length === 0, problems, tools: [...ctx.mock.tools.keys()] }
+}

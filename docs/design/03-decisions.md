@@ -123,3 +123,17 @@
 - **遗留**：工具包目录里的旧 `package.json` / `cordis.patch.yml` / `.github/workflows/` / README 等是它们独立项目时期的脚手架，
   随目录保留（各自的 check-project 还能跑），但不再是发布单位；原来的两个 npm 包名（`@morning-start/dsh-plugin-creator`、
   `@morning-start/dsh-magpie-creator`）今后如何处置（停更/deprecate）待定。工具名带 `<creatorId>.` 前缀，skill 文档里的旧裸名未改。
+
+## D-012 SDK 拆出「独立半」：workflow / infra / report
+
+- **定案**：`@morning-start/dsh-factory-sdk` 分成互为单向依赖的两半：
+  - **托管半**（已有）：`contract/`、`core/`、`dsh/`（宿主适配与 factory 服务）、`testing.ts`；
+  - **独立半**（新）：`workflow/*`、`infra/*`、`report.ts`。
+  `workflow/*`：`bundle-check`、`checks`、`errors-card`、`generate`、`market`、`release`、`repo`、`rule-types`、`rules`、`sandbox`、`ship`、`test-model`、`ui`；
+  `infra/*`：`fs-walk`、`path-guard`；`report.ts`：`Finding` / `Report` / `StepResult` 与纯函数。
+  实现从 `creators/plugin-creator/lib/` 搬进 SDK；creator 的 `lib/*.js` 除四个 DSH bundle scheme 模块外变成 re-export shim。
+- **不进 SDK 的**：`scaffold.js` / `standard.js` / `conform.js` / `adopt.js` 留在 `creators/plugin-creator/lib/`——它们绑定 DSH bundle 模板、`cordis.patch.yml` 与 shipped preset 块，是产品内容；`templates/`、`skills/`、`errors/`、`market.json`、预设声明同样留 creator/根 bundle。magpie 自己的 check/load/registry/accept/doctor/magpie/sandbox 仍在 magpie creator（领域规则）。
+- **边界**：`workflow` / `infra` / `report` 只 import Node built-ins 和彼此；不得 import `contract` / `core` / `dsh`、Cordis、DSH、任何三方包。`packages/sdk/test/boundary.test.mjs` 扫依赖图强制这条规则。
+- **配套**：`tsconfig` 开 `allowJs`（迁移期 JS 模块原样经 tsc 输出到 dist + 生成 d.ts，不强制大规模 TS 重写）；`package.json` 加 `./workflow/*`、`./infra/*`、`./report` exports；`testing` 加 `checkCreatorConformance`（validateManifest + mock 激活 + deactivate 幂等两次）。
+- **验证**：SDK 测试 71 pass（原 62 + boundary 1 + report 4 + conformance 4）；`pnpm run check` 通过（SDK 71 + Magpie 179）；plugin-creator 14 个 `try-*` 全绿、`check-project` 18/18、`check-skills` 通过。`try-market` 的「this repository」检查改为给真实 package 拷贝挂夹具 remote（本 monorepo 无 GitHub origin）。
+- **后续**：等 DSH bundle scheme（scaffold / standard / conform / adopt）的模板来源与标准路径参数化后，再决定要不要也下沉；magpie 的 repo / privacy 与 SDK 版合并；Report 类型接入各工具输出。

@@ -96,7 +96,7 @@ dsh-sandbox doctor            # 索引 vs 磁盘：home 在不在、marker 归�
 |---|---|---|
 | `index.js` | 插件入口：读配置、拼 `host`、注册工具与 skill 提供者 | 源 |
 | `cordis.patch.yml` | bundle patch：把本包插进部署的组合配置 | 源 |
-| `lib/` | 引擎。每个文件一个域，纯逻辑，不依赖 DSH 运行时 | 源 |
+| `lib/` | 4 个 DSH bundle scheme 模块（`scaffold` / `standard` / `conform` / `adopt`，绑模板与 shipped preset，留本包）+ 15 个 re-export shim（实现已搬到 SDK 的 `workflow/*` / `infra/*`）。改引擎去 `packages/sdk/src/` | 混合：scheme 源在本包，引擎源在 SDK |
 | `lib/rule-types.js` | 规则类型清单：检查器与卡片校验共用 | 源 |
 | `lib/errors-card.js` | `errors/` 卡片的解析与完整性校验 | 源 |
 | `lib/repo.js` | 建仓库 / 对齐仓库：默认公开 + `dsh-plugin` topic；exec 可注入所以能测 | 源 |

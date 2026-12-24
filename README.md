@@ -13,7 +13,7 @@ and config kept in that Creator's own Cordis scope.
 The same bundle ships two built-in Creator toolkits, each mounted in **its own preset**. Shipped presets
 (`创造模式`, `标准模式`, …) are not patched:
 
-- **`插件开发模式`** (preset id `plugin-creator`) — the DSH plugin-development toolkit: 8 tools, 4 skills,
+- **`插件开发模式`** (preset id `plugin-creator`) — the DSH plugin-development toolkit: 8 tools, 5 skills,
   bundle templates, from [`creators/plugin-creator`](creators/plugin-creator) (originally
   `@morning-start/dsh-plugin-creator` 0.9.0).
 - **`magpie 模式`** (preset id `magpie`) — the Magpie plugin-development toolkit: 7 tools, 9 skills, templates,
@@ -31,14 +31,24 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
 - root — `@morning-start/dsh-factory`: `index.js` (Host plugin, mounts the `dsh-factory` service),
   `cordis.patch.yml` (the Host row + the two preset declarations `插件开发模式` and `magpie 模式`),
   `creators/plugin-creator` and `creators/magpie-creator` (tools, skills, templates, lib, tests, docs).
-- `packages/sdk` — `@morning-start/dsh-factory-sdk`: the Creator contract via
-  its `./contract` subpath (manifest and CreatorContext types,
-  `validateManifest`, resource-key rules), the orchestration core via `./core`
-  (`ResourceQueue`, `CreatorRegistry`, `createCreatorContext`), the `./testing`
-  mock context, `defineCreatorPlugin` (registers into an installed `dsh-factory`
-  service or runs a local runtime when the factory is absent, switching
-  reactively as the service appears or disappears), and `createFactoryService`
-  (the host service implementation mounted by `index.js`).
+- `packages/sdk` — `@morning-start/dsh-factory-sdk`: one package with a hosted
+  half and a standalone half.
+  - Hosted half: `./contract` (manifest and CreatorContext types,
+    `validateManifest`, resource-key rules), `./core` (`ResourceQueue`,
+    `CreatorRegistry`, `createCreatorContext`), `defineCreatorPlugin`
+    (registers into an installed `dsh-factory` service or runs a local runtime
+    when the factory is absent, switching reactively as the service appears or
+    disappears), `createFactoryService` (the host service mounted by
+    `index.js`), and `./testing` (`createMockContext`, `validateManifest`,
+    `checkCreatorConformance`).
+  - Standalone half: `./workflow/*` (`release`, `ship`, `repo`, `market`,
+    `checks`, `rules`, `rule-types`, `bundle-check`, `errors-card`, `generate`,
+    `sandbox`, `test-model`, `ui`), `./infra/*` (`fs-walk`, `path-guard`) and
+    `./report`. These import only Node built-ins and never touch `contract` /
+    `core` / `dsh`, Cordis or DSH — a boundary test (`test/boundary.test.mjs`)
+    guards that. The DSH bundle scheme (`scaffold`, `standard`, `conform`,
+    `adopt`) stays in `creators/plugin-creator/lib` because it is tied to the
+    shipped preset block and templates.
 - `docs/design/` — the basic design: [overview](docs/design/README.md),
   [contract](docs/design/01-contract.md),
   [queue and lifecycle](docs/design/02-orchestration.md),
@@ -46,7 +56,7 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
   [pilot](docs/design/04-pilot-plugin-creator.md),
   [magpie toolkit](docs/design/05-migrate-magpie-creator.md).
 
-Checks: `pnpm run check` (build + `node --test`: SDK 62 + Magpie 179), `dsh_plugin_check` and `dsh_project_check`.
+Checks: `pnpm run check` (build + `node --test`: SDK 71 + Magpie 179), `dsh_plugin_check` and `dsh_project_check`.
 The toolkit subfolders keep their own suites: `creators/plugin-creator` (`scripts/check-project.mjs`,
 `scripts/try-tool.mjs`) and `creators/magpie-creator` (`scripts/check-project.mjs`).
 

@@ -79,6 +79,7 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 | 3 | 根包接 DSH：`createFactoryService` 提供 `dsh-factory` 服务、per-Creator HostServices、`ctx.inject` 反应式切换、真实 DSH sandbox 冒烟（smoke Creator，含无 `inject` 兜底） | 完成（共 62 项测试） |
 | 4 | 现有 Creator 试点：`dsh-plugin-creator` 接入 `defineCreatorPlugin`（工具/guard 改写、契约生成与 smoke 同步改）+ 有/无 factory 两个真实 sandbox 验证 | 完成（改动已并入 `creators/plugin-creator`，见 04） |
 | 4.5 | 两个参考 Creator **拆进根插件**：`creators/plugin-creator`、`creators/magpie-creator`，各自挂在自己的 preset（`插件开发模式` / `magpie 模式`），不覆盖官方预设；均走 `defineCreatorPlugin` 并做真实 sandbox 验证 | 完成（见 05） |
+| 4.6 | SDK 拆出独立半：`workflow/*`、`infra/*`、`report` + 边界测试；creator lib 变 shim；`testing` 加 conformance 套件 | 完成（见 D-012） |
 | 5 | 发布 SDK → factory（本次不发布） | 未开始 |
 
 ## v1 明确不做

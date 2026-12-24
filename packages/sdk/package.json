@@ -1,7 +1,7 @@
 {
   "name": "@morning-start/dsh-factory-sdk",
   "version": "0.1.0",
-  "description": "The DSH Factory SDK: the Creator contract (manifest, contexts, validation, testing mock) plus the orchestration core (per-key queue, Creator registry, namespaced context factory) and the defineCreatorPlugin helper that uses an installed factory or falls back to an embedded local runtime.",
+  "description": "The DSH Factory SDK: the Creator contract, orchestration core and DSH adapters (defineCreatorPlugin, createFactoryService), plus a standalone half (workflow/*, infra/*, report, testing conformance) that runs on Node built-ins without the factory.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -23,6 +23,18 @@
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
+    },
+    "./report": {
+      "types": "./dist/report.d.ts",
+      "default": "./dist/report.js"
+    },
+    "./workflow/*": {
+      "types": "./dist/workflow/*.d.ts",
+      "default": "./dist/workflow/*.js"
+    },
+    "./infra/*": {
+      "types": "./dist/infra/*.d.ts",
+      "default": "./dist/infra/*.js"
     },
     "./package.json": "./package.json"
   },
