@@ -10,6 +10,7 @@ tmp/
 .debug/
 *.log
 .dsh-sandbox.json
+.serena/
 
 # OS noise
 .DS_Store

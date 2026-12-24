@@ -77,7 +77,7 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 | 2 | 编排：ResourceQueue、CreatorRegistry、createCreatorContext + 单测（原独立包） | 完成（24 项测试） |
 | 2.5 | 合并 contract + core 为 `@morning-start/dsh-factory-sdk`；新增 `defineCreatorPlugin` 托管/降级双路径 + 单测 | 完成（+5 项） |
 | 3 | 根包接 DSH：`createFactoryService` 提供 `dsh-factory` 服务、per-Creator HostServices、`ctx.inject` 反应式切换、真实 DSH sandbox 冒烟（smoke Creator，含无 `inject` 兜底） | 完成（共 62 项测试） |
-| 4 | 一个现有 Creator 试点（`dsh-plugin-creator` / `dsh-magpie-creator`）+ 无 factory 降级路径的真实环境验证 | 未开始 |
+| 4 | 现有 Creator 试点：`dsh-plugin-creator` 接入 `defineCreatorPlugin`（工具/guard 改写、契约生成与 smoke 同步改）+ 有/无 factory 两个真实 sandbox 验证 | 完成（克隆仓库内 `33e4ad2`，见 04） |
 | 5 | 发布 SDK → factory（本次不发布） | 未开始 |
 
 ## v1 明确不做
@@ -94,9 +94,10 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 - [Creator 契约（01-contract）](01-contract.md)：manifest 字段、能力集、CreatorContext、key 规则、错误码、版本策略、testing。
 - [队列、生命周期与双路径（02-orchestration）](02-orchestration.md)：ResourceQueue 语义、Registry 状态机、HostServices 适配、defineCreatorPlugin、发现路径与待验证项。
 - [决策记录（03-decisions）](03-decisions.md)：包名与合并、pnpm workspace（不用 Turborepo）、协议版本等。
+- [Creator 试点：dsh-plugin-creator（04-pilot）](04-pilot-plugin-creator.md)：改了什么、工具名变化、真实 sandbox 验证、待决问题。
 
 ## 相关文件
 
 - 设计来源：对话导出 `.dsh-chat/exports/多Creator契约设计-20261223-2122.md`（不入库，仅本机参考）
 - 实现：`packages/sdk/src/`（`contract/`、`core/`、`dsh/`）、`packages/sdk/test/`
-- 参考项目（本地克隆、不入库）：`tmp/refs/dsh-plugin-creator`（0.9.0，`59a7af8`）、`tmp/refs/dsh-magpie-creator`（0.5.2，`b854da0`）
+- 参考项目（本地克隆、不入库）：`tmp/refs/dsh-plugin-creator`（0.9.0，`59a7af8`；试点提交 `33e4ad2`）、`tmp/refs/dsh-magpie-creator`（0.5.2，`b854da0`）
