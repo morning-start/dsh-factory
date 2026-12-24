@@ -64,7 +64,8 @@
       "type": "session-message-identity",
       "root": ".",
       "exclude": [
-        "^tmp/"
+        "^tmp/",
+        "^creators/"
       ]
     },
     {
@@ -83,6 +84,7 @@
       "root": ".",
       "exclude": [
         "^packages/",
+        "^creators/",
         "^tmp/"
       ]
     },
@@ -92,6 +94,7 @@
       "root": ".",
       "exclude": [
         "^packages/",
+        "^creators/",
         "^tmp/"
       ]
     },
@@ -101,6 +104,7 @@
       "root": ".",
       "exclude": [
         "^packages/",
+        "^creators/",
         "^tmp/"
       ]
     }

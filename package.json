@@ -8,6 +8,8 @@
   },
   "exports": {
     ".": "./index.js",
+    "./plugin-creator/tools": "./creators/plugin-creator/tools/index.js",
+    "./magpie-creator": "./creators/magpie-creator/index.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
@@ -15,13 +17,14 @@
   "files": [
     "index.js",
     "cordis.patch.yml",
+    "creators",
     "locale/*.json",
     "icon.svg",
     "README.md"
   ],
   "scripts": {
     "build": "pnpm --filter \"./packages/*\" run build",
-    "test": "pnpm --filter \"./packages/*\" run test",
+    "test": "pnpm --filter \"./packages/*\" run test && node --test \"creators/magpie-creator/test/*.test.mjs\"",
     "check": "pnpm run build && pnpm run test"
   },
   "dependencies": {

@@ -1,7 +1,8 @@
 # 05 · dsh-magpie-creator 迁入并接入 Creator 契约
 
-`@morning-start/dsh-magpie-creator`（原 v0.5.2，上游 `b854da0`）与 `dsh-plugin-creator` 一并迁入本仓库
-（`packages/dsh-magpie-creator`），并和 `dsh-plugin-creator` 一样改成 `defineCreatorPlugin` 的 Creator。
+`@morning-start/dsh-magpie-creator`（原 v0.5.2，上游 `b854da0`）与 `dsh-plugin-creator` 一并拆进根插件
+`@morning-start/dsh-factory`（`creators/magpie-creator`），并和 `dsh-plugin-creator` 一样改成 `defineCreatorPlugin` 的 Creator；
+它保留原来的独立预设 `magpie 模式`（见根 `cordis.patch.yml` 的 `preset-magpie`），不碰官方预设。
 
 ## 改了什么
 
@@ -30,20 +31,22 @@
 
 ## 验证
 
-- 根 `pnpm run check`（build + workspace `pnpm -r test`）：SDK **62 pass**，Magpie **179 pass, 0 fail**。
-- 在 `packages/dsh-magpie-creator` 下 `node scripts/check-project.mjs .`：**179 tests pass，ready to install**（0 fail）。
-- `dsh_plugin_check packages/dsh-magpie-creator`：**0 fail, 22 pass, 1 warn**（`security:capabilities`：这包会写文件/跑命令，
+- 根 `pnpm run check`（build + SDK tests + `node --test "creators/magpie-creator/test/*.test.mjs"`）：SDK **62 pass**，Magpie **179 pass, 0 fail**。
+- 在 `creators/magpie-creator` 下 `node scripts/check-project.mjs .`：**179 tests pass，ready to install**（0 fail）。
+- `dsh_plugin_check` 单独跑该目录（当时还在 `packages/`）：**0 fail, 22 pass, 1 warn**（`security:capabilities`：这包会写文件/跑命令，
   是它原本的静态提示，不是本次引入）。
 - 真实 DSH 0.3.0-rc.4 sandbox `factory-magpie`（装本仓库 `@morning-start/dsh-factory` + `link:` 这个 Creator）：
   - host 启动无报错；UI 模式选择里出现 **magpie 模式**（`preset-magpie`，被本包的 `cordis.patch.yml` 声明）。
-  - 在该模式的会话里让模型列出 `dsh.magpie-creator.` 前缀的工具：返回上面 7 个限定名，确认 Creator 经 factory 激活、
+- 在该模式的会话里让模型列出 `dsh.magpie-creator.` 前缀的工具：返回上面 7 个限定名，确认 Creator 经 factory 激活、
     工具注册在 magpie 预设作用域里。
   - 期间网关侧出现过 2 次与插件无关的模型调用报错（`AutoClaw (Zhipu) … 400 1210`、`not_found_error`）；重试后同一会话
     正常回复并列出 7 个工具，插件侧无报错。
+- 拆进根插件后（sandbox `factory-merged`，只 `link:` 根 bundle）：模式列表仍有 `magpie 模式`；该模式会话问
+  `dsh.magpie-creator.` 前缀工具 → 同样 7 个；同一次 sandbox 里 `插件开发模式` → 8 个 plugin-creator 工具，官方 `创造模式` → "没有"。
 
 ## 遗留
 
-- 两个 Creator 自带的 `.github/workflows/` 在 monorepo 下不会被 GitHub 触发（只有根 `.github/workflows/` 生效）→ 发布流水线
-  统一留到批次 5。
+- 两个工具包自带的 `.github/workflows/` 留在 `creators/*/` 子目录里（GitHub 只认根 `.github/workflows/`，所以不会触发）→
+  发布流水线统一留到批次 5；它们各自的 `package.json`/`cordis.patch.yml` 仅作历史脚手架保留。
 - skill / README / docs 里的工具裸名没改（见上）。
 - Magpie Creator 没有 guard 类需求；`plugin-creator` 的 guard 仍走 `getService('tools')` 逃生口（见 04 的待决 1）。

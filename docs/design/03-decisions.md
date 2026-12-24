@@ -99,17 +99,27 @@
   本机 DSH 0.3.0-rc.4 隔离 sandbox 装本 bundle + 临时 smoke Creator，重启后看到 `factory.list()` 为 `active`、
   greeting 经 config 传入、工具注册成功；去掉模块 `inject` 导出再跑，由 apply 内兜底仍激活成功。
 
-## D-011 两个参考 Creator 迁入本仓库，成为 workspace 的一等包
+## D-011 两个参考 Creator 拆进根插件，各自一个 preset；SDK 与插件同仓
 
 - **定案**：`@morning-start/dsh-plugin-creator`（原 0.9.0 @ `59a7af8`）与 `@morning-start/dsh-magpie-creator`
-  （原 0.5.2 @ `b854da0`）整体复制进 `packages/dsh-plugin-creator`、`packages/dsh-magpie-creator`，
-  包名与版本不变；两者都通过 `workspace:^` 依赖 `@morning-start/dsh-factory-sdk`，并用 `defineCreatorPlugin` 接入契约。
-  `tmp/refs/` 下的参考克隆删除；原克隆是 `--depth 1`，未带入 git 历史（迁移快照是本仓库的新提交）。
-- **为什么**：试点已验证 `dsh-plugin-creator` 能接入；把两者放进同一 workspace 后，SDK 的改动可以直接联动验证它们的
-  `check-project` / `try-tool` / `node --test`，不再需要"克隆嵌在仓库里靠祖先 node_modules 解析 SDK"的巧合。
-- **配套**：`pnpm-workspace.yaml` 的 `packages/*` 已覆盖两者；根 `pnpm run check` 现在会跑 SDK 62 项 + Magpie 179 项；
-  `dsh-plugin-creator` 没有 `test` 脚本（沿用其 `check-project` / `try-tool`，从新位置运行结果不变）；根 `checks.json`
-  的 `depends:bare-name` / `inject:declared` 等规则本来就排除 `^packages/`，各 Creator 保留自己的 `checks.json` 门禁。
-- **遗留**：两个包自带的 `.github/workflows/`（tag 驱动的 release / publish）在 monorepo 里不会被 GitHub 触发（只有根
-  `.github/workflows/` 生效）——发布流水线统一留到批次 5；两个 Creator 的 README / docs / skill 里仍写着旧裸工具名（如
-  `dsh_plugin_check`），实际注册名已带 `<creatorId>.` 前缀，上游文案迁移未做。
+  （原 0.5.2 @ `b854da0`）整体复制进根 bundle 的 `creators/plugin-creator`、`creators/magpie-creator`，
+  **不再作为独立 workspace 包**（`packages/` 下只留 `sdk`）。两者都用 `defineCreatorPlugin`，经根包的 SDK 依赖
+  （`workspace:^` → `packages/sdk`）解析；`tmp/refs/` 的克隆已删除（原克隆是 `--depth 1`，未带入 git 历史）。
+- **一个插件、两个自己的 preset**：根 `@morning-start/dsh-factory` 是唯一发布的插件——Host 行 `dsh-factory` 之外，
+  根 `cordis.patch.yml` 声明两个 preset：`preset-plugin-creator`（config.id `plugin-creator`，模式名「插件开发模式」）与
+  `preset-magpie`（config.id `magpie`，模式名「magpie 模式」）。两个 preset 都以 shipped `preset-cordis` 的插件列表为底、
+  追加自己的工具行与 skill 行（preset 的 plugins 是整体替换），**不覆盖任何官方 preset**（`创造模式` / `preset-cordis` 保持 shipped 原样）。
+- **为什么**：用户不想"一个仓库里管多个插件"，而是照 `dsh-context-lighten` 的做法：根 bundle 是插件本身，`packages/sdk` 是
+  唯一库包，内置扩展放在根包目录里（类似对方的 `providers/`）。每个 Creator 用自己的 preset，而不是塞进官方创造模式。
+- **配套**：根 `package.json` 加 exports `./plugin-creator/tools`、`./magpie-creator` 与 `files: ["creators"]`；
+  `pnpm run test` = SDK 62 项 + `node --test "creators/magpie-creator/test/*.test.mjs"`（179 项）；plugin-creator 的门禁仍从
+  `creators/plugin-creator/scripts/` 跑（`check-project` 18 pass、`try-tool` smoke ok）。根 `checks.json` 把 `^creators/` 排除在
+  只针对根包源码的规则外（每个工具包保留自己的 `checks.json`）。
+- **取代**：当天早些时候"迁入 `packages/dsh-plugin-creator`、`packages/dsh-magpie-creator` 成为 workspace 一等包"的做法（`0581f8c`）——
+  那是"一仓多插件"，不符合目标。
+- **验证**（真实 DSH 0.3.0-rc.4 sandbox `factory-merged`，只 link 根 bundle）：模式列表含 `插件开发模式` 与 `magpie 模式`；
+  官方 `创造模式` 会话里问 `dsh.plugin-creator.` 前缀工具 → 答"没有"；`插件开发模式` 会话 → 8 个 `dsh.plugin-creator.*`；
+  `magpie 模式` 会话 → 7 个 `dsh.magpie-creator.*`。
+- **遗留**：工具包目录里的旧 `package.json` / `cordis.patch.yml` / `.github/workflows/` / README 等是它们独立项目时期的脚手架，
+  随目录保留（各自的 check-project 还能跑），但不再是发布单位；原来的两个 npm 包名（`@morning-start/dsh-plugin-creator`、
+  `@morning-start/dsh-magpie-creator`）今后如何处置（停更/deprecate）待定。工具名带 `<creatorId>.` 前缀，skill 文档里的旧裸名未改。

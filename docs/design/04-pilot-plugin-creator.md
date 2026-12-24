@@ -2,7 +2,7 @@
 
 把现有的 `@morning-start/dsh-plugin-creator`（v0.9.0，上游 `59a7af8`）当作第一个真实 Creator 试点。
 试点改动先在克隆仓库 `tmp/refs/dsh-plugin-creator` 的 `33e4ad2`（`pilot(dsh-factory): run the tools row on the Creator contract`）上提交验证，
-随后整体迁入本仓库的 **`packages/dsh-plugin-creator`**（见文末"迁移"）。
+随后整体拆进根插件的 **`creators/plugin-creator`**（见文末"迁移"）。
 
 ## 改了什么（5 个文件）
 
@@ -56,12 +56,13 @@ DSH 仍把技能挂载为独立的 `dsh-skill-filesystem` 行（`cordis.patch.ym
 
 ## 验证（2026-12-24，真实 DSH 0.3.0-rc.4）
 
-该 Creator 包自带门禁（迁移后从 `packages/dsh-plugin-creator` 运行，结果不变）：
+该 Creator 包自带门禁（迁移后从 `creators/plugin-creator` 运行，结果不变）：
 
 - `node scripts/check-project.mjs .` → **18 pass, 0 warn, 0 fail**（含 `contract:tools`、`depends:bare-name`）
 - `node scripts/try-tool.mjs` → `smoke ok`；guard 13/13 个环境用例、sandbox host 2 个、override 1 个；生成的 bundle 32 pass / 1 个预期 warn
 
-真实宿主 sandbox（模型 `glm-5.3-flash · routing group`，会话为"创造模式"，即被 patch 覆盖的 `preset-cordis`）：
+真实宿主 sandbox（模型 `glm-5.3-flash · routing group`）。试点当时沿用原项目做法（patch 覆盖 `preset-cordis`，即官方创造模式）；
+合并进根插件后已改为它自己的 preset `plugin-creator` /「插件开发模式」，不再碰官方预设（见 D-011）：
 
 1. **有 factory**（sandbox `factory-pilot`：装本仓库 `@morning-start/dsh-factory` + `link:` 这个 Creator）：
    - host 启动、preset 挂载时 `factory.list()` 显示 `dsh.plugin-creator` 为 `activating` → 8 个工具注册成功、guard 返回函数（当时用临时 console.log 观测，已移除）。
@@ -78,13 +79,16 @@ DSH 仍把技能挂载为独立的 `dsh-skill-filesystem` 行（`cordis.patch.ym
 2. **工具名统一加 `<creatorId>.` 前缀**改动了对外可见的工具名（8 个全部变化）。这符合当前契约，但会连带改 skill 文案/用户习惯；
    要不要允许 manifest 声明工具短名/别名，等你拍板。
 3. **仓库自带的测试/生成脚本依赖旧的 Cordis `apply(ctx)` 形态**；凡是 Creator 迁移，这类脚本必须同步改成 mock CreatorContext（本次已改 `gen-tools-contract.mjs` 和 `try-tool.mjs`）。
-4. **SDK 尚未发布。** 试点把依赖写成 `^0.1.0` 只为过 `depends:bare-name`；迁入 workspace 后改成 `workspace:^`，
-   由 pnpm 链接到 `packages/sdk`。要从 npm 安装这个 Creator 的发布版，仍需先发 SDK（批次 5）。
+4. **SDK 尚未发布。** 试点把依赖写成 `^0.1.0` 只为过 `depends:bare-name`；现在工具包是根 bundle 的一部分，
+   由根 `package.json` 的 `workspace:^` 依赖 `packages/sdk` 解析，不再单独发布。要从 npm 安装这个 Creator，仍需先发 SDK（批次 5）。
 5. 只用了 `getService('workingDirectory')` 一处原 ctx 能力；没有更多把 Cordis Context 泄进 Creator 的需求。
 
 ## 迁移（2026-12-24）
 
-- 整个目录复制到 `packages/dsh-plugin-creator`（不含克隆的 `.git`；克隆是 `--depth 1`，未带入 git 历史）。
-- SDK 依赖从 `^0.1.0` 改为 `workspace:^`；`pnpm install` 后 `packages/dsh-plugin-creator/node_modules/@morning-start/dsh-factory-sdk` 链接到 `packages/sdk`。
-- `tmp/refs/dsh-plugin-creator` 删除（不再有第二份可编辑副本）。
+- 整个目录拆进根 bundle 的 `creators/plugin-creator`（不含克隆的 `.git`；克隆是 `--depth 1`，未带入 git 历史）。
+- 根 `package.json` 的 `exports` 加 `./plugin-creator/tools`，`files` 加 `creators`；SDK 依赖是根包的 `workspace:^` → `packages/sdk`，
+  子目录里的裸名 import 经根 `node_modules` 解析（不再有独立的 `node_modules` 或依赖声明）。
+- 从 `packages/dsh-plugin-creator` 的过渡布局（`0581f8c`）改为根包内目录；`tmp/refs/dsh-plugin-creator` 删除（不再有第二份可编辑副本）。
 - 迁移后从新位置重跑：`check-project` 18 pass / 0 fail，`try-tool` smoke ok，根 `pnpm run check` 通过。
+- preset：原来 `creators/plugin-creator/cordis.patch.yml` 是覆盖官方 `preset-cordis`；根 `cordis.patch.yml` 现在只**声明自己的**
+  `preset-plugin-creator`（模式名「插件开发模式」），不碰官方预设；该子目录里的旧 patch 文件仅作历史留存。
