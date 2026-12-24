@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "standard": 2,
+  "description": "Project checks for this bundle. Rules are data; see docs/CHECKS.md.",
+  "rules": [
+    {
+      "id": "docs:links",
+      "type": "doc-links",
+      "exclude": [
+        "\\.dsh-memory/",
+        "^tmp/"
+      ]
+    },
+    {
+      "id": "scripts:suites-registered",
+      "type": "suite-registered",
+      "directory": "scripts",
+      "pattern": "^try-.*\\.mjs$",
+      "document": "AGENTS.md"
+    },
+    {
+      "id": "docs:phantom-command",
+      "type": "phantom-command",
+      "patterns": [
+        "(^|[`\\s])dsh\\s+sandbox(\\s|$|`)"
+      ],
+      "exclude": [
+        "^tmp/",
+        "^errors/"
+      ]
+    },
+    {
+      "id": "docs:sandbox-conflation",
+      "type": "sandbox-conflation",
+      "claims": [
+        {
+          "id": "danger-full-access called isolated",
+          "pattern": "danger-full-access[^。\\n]{0,60}(已隔离|已沙箱化|运行在.{0,6}沙箱|sandboxed|is sandboxed)",
+          "excuse": "未隔离|没隔离|没有隔离|不隔离|not sandboxed|绕过"
+        },
+        {
+          "id": "defaultPreset offered without saying it is global",
+          "pattern": "defaultPreset[^。\\n]{0,40}(改成|设为|set to)",
+          "excuse": "全局|所有会话|所有新会话|every session|all sessions"
+        }
+      ],
+      "exclude": [
+        "^tmp/",
+        "^errors/"
+      ]
+    },
+    {
+      "id": "tools:module-shape",
+      "type": "module-shape",
+      "entry": "tools/index.js"
+    },
+    {
+      "id": "locale:parity",
+      "type": "locale-parity",
+      "files": [
+        "locale/en.json",
+        "locale/zh.json"
+      ]
+    },
+    {
+      "id": "contract:tools",
+      "type": "contract-drift",
+      "file": "docs/contracts/tools.json",
+      "generator": "node scripts/gen-tools-contract.mjs"
+    },
+    {
+      "id": "bundle:entry",
+      "type": "file-exists",
+      "path": "index.js"
+    },
+    {
+      "id": "bundle:patch",
+      "type": "json-field",
+      "path": "package.json",
+      "field": "dsh.bundle.patch",
+      "equals": "./cordis.patch.yml"
+    },
+    {
+      "id": "contract:ci-template",
+      "type": "contract-drift",
+      "file": "templates/bundle/github-release.yml.tpl",
+      "generator": "node scripts/gen-ci-template.mjs"
+    },
+    {
+      "id": "session:messages",
+      "type": "session-message-identity",
+      "root": ".",
+      "exclude": [
+        "^tmp/",
+        "^node_modules/"
+      ]
+    },
+    {
+      "id": "inject:declared",
+      "type": "undeclared-inject",
+      "root": ".",
+      "exclude": [
+        "^tmp/",
+        "^node_modules/",
+        "^scripts/"
+      ]
+    },
+    {
+      "id": "depends:bare-name",
+      "type": "bare-name-dependency",
+      "root": ".",
+      "exclude": [
+        "^tmp/",
+        "^node_modules/",
+        "^scripts/"
+      ]
+    },
+    {
+      "id": "manifest:dsh-shape",
+      "type": "manifest-shape",
+      "manifest": "package.json"
+    },
+    {
+      "id": "session:custom-event",
+      "type": "custom-session-event",
+      "root": ".",
+      "exclude": [
+        "^tmp/",
+        "^node_modules/"
+      ]
+    },
+    {
+      "id": "errors:cards",
+      "type": "errors-card"
+    },
+    {
+      "id": "templates:variants",
+      "type": "template-variants",
+      "directory": "templates/bundle"
+    },
+    {
+      "id": "release:pipeline",
+      "type": "release-pipeline",
+      "workflow": ".github/workflows/release.yml"
+    }
+  ]
+}

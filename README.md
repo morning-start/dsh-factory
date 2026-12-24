@@ -12,8 +12,9 @@ and config kept in that Creator's own Cordis scope.
 
 ## Repository layout (design docs inside)
 
-This repository is a pnpm workspace: the DSH bundle is the root package, and
-`packages/sdk` is the single library package.
+This repository is a pnpm workspace: the DSH factory bundle is the root package,
+`packages/sdk` is the shared library, and the two first-party Creator bundles
+migrated from their own repositories live under `packages/` too.
 
 - `packages/sdk` — `@morning-start/dsh-factory-sdk`: the Creator contract via
   its `./contract` subpath (manifest and CreatorContext types,
@@ -23,13 +24,22 @@ This repository is a pnpm workspace: the DSH bundle is the root package, and
   service or runs a local runtime when the factory is absent, switching
   reactively as the service appears or disappears), and `createFactoryService`
   (the host service implementation mounted by `index.js`).
+- `packages/dsh-plugin-creator` — `@morning-start/dsh-plugin-creator` (0.9.0):
+  the DSH plugin-development Creator (tools, skills, templates; Creator mode),
+  now on `defineCreatorPlugin` (the batch-4 pilot, migrated in).
+- `packages/dsh-magpie-creator` — `@morning-start/dsh-magpie-creator` (0.5.2):
+  the Magpie plugin-development Creator (tools, skills, templates; Magpie
+  mode), now on `defineCreatorPlugin`.
 - `docs/design/` — the basic design: [overview](docs/design/README.md),
   [contract](docs/design/01-contract.md),
   [queue and lifecycle](docs/design/02-orchestration.md),
-  [decisions](docs/design/03-decisions.md).
+  [decisions](docs/design/03-decisions.md),
+  [pilot](docs/design/04-pilot-plugin-creator.md).
 
-Checks: `pnpm run check` (build + `node --test`), `dsh_plugin_check` and
-`dsh_project_check`. Current test count: 62.
+Checks: `pnpm run check` (build + workspace `node --test`: SDK 62 + Magpie 179),
+`dsh_plugin_check` and `dsh_project_check`. Each Creator package also keeps its
+own `checks.json` / script suite (`packages/dsh-plugin-creator`: `check-project`
+18 pass, `try-tool` smoke ok).
 
 ## Creator plugin shape
 

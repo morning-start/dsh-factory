@@ -77,7 +77,7 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 | 2 | 编排：ResourceQueue、CreatorRegistry、createCreatorContext + 单测（原独立包） | 完成（24 项测试） |
 | 2.5 | 合并 contract + core 为 `@morning-start/dsh-factory-sdk`；新增 `defineCreatorPlugin` 托管/降级双路径 + 单测 | 完成（+5 项） |
 | 3 | 根包接 DSH：`createFactoryService` 提供 `dsh-factory` 服务、per-Creator HostServices、`ctx.inject` 反应式切换、真实 DSH sandbox 冒烟（smoke Creator，含无 `inject` 兜底） | 完成（共 62 项测试） |
-| 4 | 现有 Creator 试点：`dsh-plugin-creator` 接入 `defineCreatorPlugin`（工具/guard 改写、契约生成与 smoke 同步改）+ 有/无 factory 两个真实 sandbox 验证 | 完成（克隆仓库内 `33e4ad2`，见 04） |
+| 4 | 现有 Creator 试点：`dsh-plugin-creator` 接入 `defineCreatorPlugin`（工具/guard 改写、契约生成与 smoke 同步改）+ 有/无 factory 两个真实 sandbox 验证 | 完成（已迁入 `packages/dsh-plugin-creator`，见 04） |
 | 5 | 发布 SDK → factory（本次不发布） | 未开始 |
 
 ## v1 明确不做
@@ -100,4 +100,4 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 
 - 设计来源：对话导出 `.dsh-chat/exports/多Creator契约设计-20261223-2122.md`（不入库，仅本机参考）
 - 实现：`packages/sdk/src/`（`contract/`、`core/`、`dsh/`）、`packages/sdk/test/`
-- 参考项目（本地克隆、不入库）：`tmp/refs/dsh-plugin-creator`（0.9.0，`59a7af8`；试点提交 `33e4ad2`）、`tmp/refs/dsh-magpie-creator`（0.5.2，`b854da0`）
+- 两个参考 Creator 已迁入本仓库：`packages/dsh-plugin-creator`（原 0.9.0 @ `59a7af8`，含试点 `33e4ad2` 的改动）、`packages/dsh-magpie-creator`（原 0.5.2 @ `b854da0`）；`tmp/refs/` 的克隆已删除

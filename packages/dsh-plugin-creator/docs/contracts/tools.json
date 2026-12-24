@@ -1,0 +1,887 @@
+{
+  "generatedBy": "scripts/gen-tools-contract.mjs",
+  "note": "Generated from tools/index.js. Do not edit by hand; run the generator and commit the diff.",
+  "count": 8,
+  "tools": [
+    {
+      "name": "dsh.plugin-creator.dsh_plugin_adopt",
+      "description": "Measure an existing DSH plugin project against the standard template (generation 2) and bring it up to it: it plans, it does not rewrite the plugin. Reports every standard file, the manifest fields, whether the project declares the rules it already passes, and whether its release pipeline is the fixed one, then applies only the deterministic part — a repository field from the git remote, missing standard files rendered from the template (README, icon, locale, .gitignore, the release workflow), a checks.json assembled from rules the project already passes, missing rules merged into an existing checks.json, .gitignore entries, a market.json draft. Never reformats an existing file, never adds a rule the project fails, refuses a dirty working tree, and is idempotent; the one replacement is a release workflow carrying this toolkit's own marker. Everything else is reported as a decision (which preset a tool belongs to, whether it is published) or a manual item (preset patch drift after a DSH upgrade). Defaults to a plan; pass mode \"apply\" to write.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The plugin package directory. Defaults to the session working directory."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "apply"
+            ],
+            "description": "plan (default) reports only; apply writes the safe additions."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Write even when the working tree has uncommitted changes. Only when the project is yours and the plan has been read."
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "apply"
+            ]
+          },
+          "standard": {
+            "type": "integer"
+          },
+          "shape": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "string"
+              },
+              "withTool": {
+                "type": "boolean"
+              },
+              "withSkill": {
+                "type": "boolean"
+              },
+              "hasZh": {
+                "type": "boolean"
+              }
+            }
+          },
+          "bundle": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "integer"
+              },
+              "warn": {
+                "type": "integer"
+              },
+              "fail": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pass",
+              "warn",
+              "fail"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "path",
+                "detail"
+              ]
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "detail"
+              ]
+            }
+          },
+          "manual": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "detail"
+              ]
+            }
+          },
+          "applied": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "blocked": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "directory",
+          "mode",
+          "standard",
+          "shape",
+          "bundle",
+          "actions",
+          "decisions",
+          "manual",
+          "applied",
+          "skipped"
+        ]
+      }
+    },
+    {
+      "name": "dsh.plugin-creator.dsh_plugin_check",
+      "description": "Check a DSH bundle directory for the structural problems that make installation, activation, or display fail: manifest fields, the declared bundle patch, exported locale and icon resources, the entry module, declared detail documents, and the packaged file whitelist. Read-only; it never changes the directory.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Absolute path to the bundle package directory (the folder holding package.json)."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when no check failed."
+          },
+          "target": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "integer"
+              },
+              "warn": {
+                "type": "integer"
+              },
+              "fail": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pass",
+              "warn",
+              "fail"
+            ]
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "warn",
+                    "fail"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "target",
+          "summary",
+          "checks"
+        ]
+      }
+    },
+    {
+      "name": "dsh.plugin-creator.dsh_plugin_new",
+      "description": "Create a new DSH plugin bundle from the standard template: package manifest, bundle patch, entry module, locale dictionaries, icon, README, marketplace claim, checks.json, and release workflow — optionally an example tool and a skill. Deterministic: the same arguments always produce the same files. It runs dsh_plugin_check on the result and returns that report, so fix every reported failure before installing. Pass scope \"preset\" for a bundle that belongs to Creator mode only (no Host row).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "description": "Lowercase npm package name, such as \"dsh-plugin-my-thing\" or \"@scope/my-thing\". The preset row id is derived from it when rowId is omitted."
+          },
+          "title": {
+            "type": "string",
+            "description": "The name users see in Plugin Manager. Short, sentence case."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the plugin does and how to trigger it, in the user's language. Plugin Manager shows it verbatim."
+          },
+          "dest": {
+            "type": "string",
+            "description": "Directory to create. Defaults to a new folder named after the package inside the session working directory. Refuses a non-empty directory unless force is true."
+          },
+          "titleZh": {
+            "type": "string",
+            "description": "Chinese title, when the user works in Chinese. Adds locale/zh.json."
+          },
+          "descriptionZh": {
+            "type": "string",
+            "description": "Chinese description. Adds locale/zh.json."
+          },
+          "rowId": {
+            "type": "string",
+            "description": "Loader row id, lowercase letters, digits, and hyphens. Defaults to the package name without the \"dsh-plugin-\" prefix and any scope."
+          },
+          "toolName": {
+            "type": "string",
+            "description": "Name of the example tool, lowercase with underscores. Defaults to rowId with hyphens turned into underscores."
+          },
+          "skillName": {
+            "type": "string",
+            "description": "Skill directory name, when withSkill is true. Defaults to rowId."
+          },
+          "version": {
+            "type": "string",
+            "description": "Package version. Defaults to 0.1.0."
+          },
+          "withTool": {
+            "type": "boolean",
+            "description": "Include and register an example tool (default true). Set false for a plugin that only wires services or a skill."
+          },
+          "withSkill": {
+            "type": "boolean",
+            "description": "Include a SKILL.md and a skill-provider row (default false). The skill is then listed in every preset, not only Creator mode."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "host",
+              "preset"
+            ],
+            "description": "Where the bundle mounts. \"host\" (default) inserts one row that loads in every session, whatever its preset. \"preset\" overrides the Creator-mode preset and appends its rows inside it — no Host row — and generates tools/index.js plus the ./tools export those rows name. Use \"preset\" when the plugin exists for one mode only."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Write into a directory that already has files, overwriting only the files this template generates."
+          },
+          "recipe": {
+            "type": "string",
+            "description": "Directory of another scheme to generate from (a folder holding recipe.json plus its templates). Defaults to the built-in bundle scheme."
+          },
+          "configPath": {
+            "type": "string",
+            "description": "Read any of the fields above from a JSON file instead of the arguments; arguments that are also given win. Use it when a plan already exists on disk."
+          }
+        },
+        "required": [
+          "packageName",
+          "title",
+          "description"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "dest": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "pass": {
+                "type": "integer"
+              },
+              "warn": {
+                "type": "integer"
+              },
+              "fail": {
+                "type": "integer"
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "ok",
+              "pass",
+              "warn",
+              "fail",
+              "findings"
+            ]
+          }
+        },
+        "required": [
+          "dest",
+          "files",
+          "warnings",
+          "checks"
+        ]
+      }
+    },
+    {
+      "name": "dsh.plugin-creator.dsh_plugin_release",
+      "description": "Prepare a plugin package for release. `version` moves package.json's version and prints the commit / tag / push commands — the only action that writes to the project. `check` reports what the packer would ship, whether the running DSH satisfies the package's engines/peer requirement, and what blocks a registry publish. `pack` writes the tarball. `rehearse` packs, installs it into a sandbox, and reads the composed config back — the only check that proves it installs and activates, plus the rollback command. Nothing here publishes: in a project generated from this toolkit, pushing the tag is what publishes, in CI.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "version",
+              "check",
+              "pack",
+              "rehearse"
+            ],
+            "description": "version: step 1 of the release flow, bumps package.json and prints the next commands; check readiness; pack the tarball; or rehearse installing it in a sandbox."
+          },
+          "path": {
+            "type": "string",
+            "description": "The package directory (the folder holding package.json). Absolute."
+          },
+          "part": {
+            "type": "string",
+            "enum": [
+              "patch",
+              "minor",
+              "major"
+            ],
+            "description": "For version: which component to bump. Defaults to patch; ignored when version is given."
+          },
+          "version": {
+            "type": "string",
+            "description": "For version: an explicit target such as 1.4.0 instead of a bump part."
+          },
+          "outDir": {
+            "type": "string",
+            "description": "For pack: where to write the tarball. Defaults to <path>/tmp/release."
+          },
+          "sandbox": {
+            "type": "string",
+            "description": "For rehearse: sandbox name to install into. Defaults to \"rollback\"."
+          },
+          "dshVersion": {
+            "type": "string",
+            "description": "For check: the DSH version to test compatibility against. Defaults to `dsh --version`."
+          },
+          "project": {
+            "type": "string",
+            "description": "For rehearse: project root holding tmp/sandboxes. Defaults to the package directory."
+          }
+        },
+        "required": [
+          "action",
+          "path"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "action",
+          "ok",
+          "summary",
+          "data"
+        ]
+      }
+    },
+    {
+      "name": "dsh.plugin-creator.dsh_plugin_ui",
+      "description": "Look at and assert on a running page through a headless browser (Chrome DevTools Protocol): `shot` saves a screenshot, `assert` checks selectors / text / expressions / console errors, `eval` returns a value from the page, `close` stops the browser. Point it at a sandbox (name + path) and it resolves the URL and session token for you, or give a URL directly. The browser is reused between calls; `close` is the way to stop it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "shot",
+              "assert",
+              "eval",
+              "close"
+            ],
+            "description": "screenshot the page; run assertions; evaluate an expression; stop the browser."
+          },
+          "sandbox": {
+            "type": "string",
+            "description": "Sandbox name to take the URL from. Requires the sandbox to be running."
+          },
+          "path": {
+            "type": "string",
+            "description": "For sandbox targets: the page path to open, e.g. \"/\" or \"/settings\". Defaults to \"/\"."
+          },
+          "url": {
+            "type": "string",
+            "description": "A full URL to open instead of a sandbox. If it has no token, one is added when a sandbox is named."
+          },
+          "project": {
+            "type": "string",
+            "description": "Project root holding tmp/sandboxes. Defaults to the session working directory."
+          },
+          "out": {
+            "type": "string",
+            "description": "For shot: where to write the PNG. Defaults to <project>/tmp/ui/<action>-<time>.png."
+          },
+          "size": {
+            "type": "string",
+            "description": "Viewport, e.g. \"1440x900\" or \"390x844\" for a phone width."
+          },
+          "assertions": {
+            "type": "array",
+            "description": "For assert: objects with one of selector / text / expression (+ equals) / noConsoleErrors / noNetworkFailures, and an optional id.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "expression": {
+            "type": "string",
+            "description": "For eval: a JavaScript expression evaluated in the page."
+          },
+          "click": {
+            "type": "string",
+            "description": "Click this selector before the action (real mouse events, not a synthetic click)."
+          },
+          "type": {
+            "type": "object",
+            "description": "Focus a selector and insert text, e.g. {\"selector\": \"#input\", \"text\": \"hello\"}.",
+            "additionalProperties": true
+          },
+          "settleMs": {
+            "type": "integer",
+            "description": "How long to wait after load before acting. Defaults to 1200."
+          },
+          "port": {
+            "type": "integer",
+            "description": "CDP port. Defaults to 9222; a second port lets two browsers coexist."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "action",
+          "ok",
+          "summary",
+          "data"
+        ]
+      }
+    },
+    {
+      "name": "dsh.plugin-creator.dsh_project_check",
+      "description": "Run the checks a project declares in checks.json (or dsh-checks.json). Rule types: doc-links (relative markdown links resolve), locale-parity (locale files carry the same keys), import-boundary (a layered source tree must not import outward, reach for host modules from an inner layer, or pull in packages where it should not), no-console, file-exists / file-absent / files-listed / placeholder-free / json-field / frontmatter-name. Read-only; every rule reports pass/warn/fail instead of stopping at the first problem.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Project directory holding the checks file. Absolute."
+          },
+          "config": {
+            "type": "string",
+            "description": "An explicit checks file, instead of checks.json at the project root."
+          },
+          "only": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Run only these rule ids (or types). Useful while fixing one group."
+          },
+          "update": {
+            "type": "boolean",
+            "description": "Regenerate contract files (contract-drift rules) instead of only reporting drift. Writes files; pass it only when the diff is expected."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "description": "The checks file that was used."
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "integer"
+              },
+              "warn": {
+                "type": "integer"
+              },
+              "fail": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "pass",
+              "warn",
+              "fail"
+            ]
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "warn",
+                    "fail"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "target",
+          "source",
+          "summary",
+          "checks"
+        ]
+      }
+    },
+    {
+      "name": "dsh.plugin-creator.dsh_repo",
+      "description": "Put a plugin project on GitHub. `plan` reads the current state and prints the exact gh commands it would run, changing nothing. `create` is for a directory with no `origin`: git init, declare `repository` in package.json, `gh repo create <owner>/<repo> --public --source . --remote origin --push`, then add the `dsh-plugin` topic — a plugin repository is public by default because that topic is how the plugin market finds it. `update` is for a directory that already points at GitHub: change the visibility only when it differs from the target, add the topic (idempotent), and align package.json's `repository` in its own commit — it never pushes, so publishing the commit stays your call.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "create",
+              "update"
+            ],
+            "description": "plan: read-only preview of the commands; create: no origin yet; update: already on GitHub."
+          },
+          "path": {
+            "type": "string",
+            "description": "The project directory. Absolute."
+          },
+          "owner": {
+            "type": "string",
+            "description": "For create: the GitHub account or organisation that will own the repository."
+          },
+          "repo": {
+            "type": "string",
+            "description": "For create: the repository name. Defaults to package.json name without its scope."
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private",
+              "internal"
+            ],
+            "description": "Target visibility. Defaults to public, which is what makes a plugin discoverable."
+          },
+          "topic": {
+            "type": "string",
+            "description": "The repository topic. Defaults to dsh-plugin, the one the market discovers."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional repository description to set on GitHub."
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "Report the steps without running them."
+          },
+          "commit": {
+            "type": "boolean",
+            "description": "For update: commit the package.json change. Defaults to true; the commit is never pushed."
+          }
+        },
+        "required": [
+          "action",
+          "path"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "action",
+          "ok",
+          "summary",
+          "data"
+        ]
+      }
+    },
+    {
+      "name": "dsh.plugin-creator.dsh_sandbox",
+      "description": "Manage isolated dsh web sandboxes for testing a plugin. Each sandbox is a NEW host instance with its own DSH_HOME, profile, port, and workspace copy — this is not the permission sandbox (read-only / workspace-write / danger-full-access), which only limits what the current session may touch and starts nothing. One project can hold several sandboxes (daily iteration, a clean reproduction, client UI states), and they are reused across runs — the installed plugin versions and the model credentials the user adds once stay in the sandbox home. `start` launches one and returns its URL so you can probe it immediately; `launch` starts it detached without waiting; `open` only prints the command for the user, for when they need to add a model themselves.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "create",
+              "start",
+              "launch",
+              "open",
+              "status",
+              "fix-workspace",
+              "http",
+              "seed",
+              "model",
+              "update",
+              "rename",
+              "doctor",
+              "stop",
+              "remove"
+            ],
+            "description": "list the sandboxes; create a new one; start it and wait for the URL; launch it detached with no wait; print the command for the user; probe it; point its workspace at the sandbox copy; request a path from it; copy data into it; save or show the global test model; change port/description/workspace; rename; check the index against the disk; stop it; remove it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Sandbox name, lowercase letters, digits, and hyphens. Required for every action except list and doctor."
+          },
+          "to": {
+            "type": "string",
+            "description": "For rename: the new name."
+          },
+          "description": {
+            "type": "string",
+            "description": "For update: a human description of this sandbox, to tell several apart."
+          },
+          "workspace": {
+            "type": "string",
+            "description": "For create/update: the working directory sessions run in. Defaults to the sandbox copy."
+          },
+          "port": {
+            "type": "integer",
+            "description": "For create/update: the port to prefer. Defaults to the next free one in the range."
+          },
+          "project": {
+            "type": "string",
+            "description": "Project root whose .dsh-sandbox.json indexes the sandboxes. Defaults to the session working directory."
+          },
+          "dataRoot": {
+            "type": "string",
+            "description": "Where sandbox data lives. Defaults to <system temp>/dsh-sandboxes; override only for tests or to relocate the store."
+          },
+          "plugin": {
+            "type": "string",
+            "description": "For create: the plugin directory to install (link:). Defaults to the project root."
+          },
+          "waitMs": {
+            "type": "integer",
+            "description": "For start: how long to wait for the URL before failing. Defaults to 45000."
+          },
+          "path": {
+            "type": "string",
+            "description": "For http: the path to request, e.g. \"/api/panel/summary\". The session token is added for you."
+          },
+          "method": {
+            "type": "string",
+            "description": "For http: HTTP method. Defaults to GET."
+          },
+          "body": {
+            "type": "string",
+            "description": "For http: request body, sent as JSON."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "For seed: entry names inside the source DSH_HOME to copy in, e.g. [\"myteam\"] or [\"skills\"]. The source is only read."
+          },
+          "from": {
+            "type": "string",
+            "description": "For seed: the DSH_HOME to copy from. Defaults to ~/.dsh."
+          },
+          "provider": {
+            "type": "string",
+            "description": "For model: which provider to keep as the global test model, when the named sandbox has more than one configured. Omit to be told the candidates."
+          },
+          "clear": {
+            "type": "boolean",
+            "description": "For model: forget the global test model instead of saving one."
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "For model with a name: copy the global test model INTO that existing sandbox (skipped when it already has that provider). Without this, a name captures FROM the sandbox instead."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "For seed: overwrite existing entries. For stop: kill whatever listens on the sandbox port, including the desktop app or another instance — only after the user says so."
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "For remove: must be true. Removing deletes the model credentials added in that sandbox."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string",
+            "description": "What happened, in the terms the user sees."
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "action",
+          "ok",
+          "summary",
+          "data"
+        ]
+      }
+    }
+  ]
+}

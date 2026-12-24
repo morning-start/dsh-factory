@@ -1,17 +1,17 @@
 # 04 · 批次 4 试点：dsh-plugin-creator 接入 Creator 契约
 
 把现有的 `@morning-start/dsh-plugin-creator`（v0.9.0，上游 `59a7af8`）当作第一个真实 Creator 试点。
-试点改动提交在克隆仓库 **`tmp/refs/dsh-plugin-creator`** 的 `33e4ad2`（`pilot(dsh-factory): run the tools row on the Creator contract`）；
-克隆在 `tmp/` 下被本仓库忽略，**不随本仓库发布**。
+试点改动先在克隆仓库 `tmp/refs/dsh-plugin-creator` 的 `33e4ad2`（`pilot(dsh-factory): run the tools row on the Creator contract`）上提交验证，
+随后整体迁入本仓库的 **`packages/dsh-plugin-creator`**（见文末"迁移"）。
 
-## 改了什么（克隆仓库内，5 个文件）
+## 改了什么（5 个文件）
 
 | 文件 | 改动 | 为什么 |
 |---|---|---|
 | `tools/index.js` | 导出 `manifest` 与 `activateCreator`；用 `defineCreatorPlugin(manifest, activateCreator)` 导出 `{ name, Config, inject, apply }` | 旧版是 preset 行里的 Cordis 插件：`apply(ctx)` 里直接 `ctx.tools.register(...)` + `ctx.tools.guard(...)`。现在走 Creator 契约，`inject=['tools']` 由 `defineCreatorPlugin` 生成并重新导出 |
 | `scripts/gen-tools-contract.mjs` | 不再用 Cordis stub 调 `apply(ctx)`；改用 SDK 的 `createMockContext(manifest)` 调 `activateCreator` | 旧 stub 里 `apply(ctx)` 是"同步注册"，新 `apply` 是异步的 Creator 启动，且依赖 `tools` 服务就绪；不改造会生成 0 个工具 |
 | `scripts/try-tool.mjs` | 同样的 mock 挂载；`getService('tools')` 被 stub 成收集 guard | 让仓库自带的 smoke 在无宿主时也能测到 8 个工具和 guard |
-| `package.json` | `dependencies` 加 `"@morning-start/dsh-factory-sdk": "^0.1.0"` | 裸名 import 必须声明依赖（该仓库 `depends:bare-name` 规则）；SDK 尚未发布，见"待决 4" |
+| `package.json` | `dependencies` 加 SDK：试点期 `^0.1.0`，迁移后改为 `"workspace:^"` | 裸名 import 必须声明依赖（该仓库 `depends:bare-name` 规则）；SDK 尚未发布，见"待决 4" |
 | `docs/contracts/tools.json` | 重新生成（8 个条目，工具名为限定名） | 契约漂移检查 |
 
 关键实现（`tools/index.js`）：
@@ -56,7 +56,7 @@ DSH 仍把技能挂载为独立的 `dsh-skill-filesystem` 行（`cordis.patch.ym
 
 ## 验证（2026-12-24，真实 DSH 0.3.0-rc.4）
 
-克隆仓库自带门禁：
+该 Creator 包自带门禁（迁移后从 `packages/dsh-plugin-creator` 运行，结果不变）：
 
 - `node scripts/check-project.mjs .` → **18 pass, 0 warn, 0 fail**（含 `contract:tools`、`depends:bare-name`）
 - `node scripts/try-tool.mjs` → `smoke ok`；guard 13/13 个环境用例、sandbox host 2 个、override 1 个；生成的 bundle 32 pass / 1 个预期 warn
@@ -78,6 +78,13 @@ DSH 仍把技能挂载为独立的 `dsh-skill-filesystem` 行（`cordis.patch.ym
 2. **工具名统一加 `<creatorId>.` 前缀**改动了对外可见的工具名（8 个全部变化）。这符合当前契约，但会连带改 skill 文案/用户习惯；
    要不要允许 manifest 声明工具短名/别名，等你拍板。
 3. **仓库自带的测试/生成脚本依赖旧的 Cordis `apply(ctx)` 形态**；凡是 Creator 迁移，这类脚本必须同步改成 mock CreatorContext（本次已改 `gen-tools-contract.mjs` 和 `try-tool.mjs`）。
-4. **SDK 尚未发布。** 试点把依赖写成 `^0.1.0` 只为过 `depends:bare-name`；实际能跑通是因为克隆嵌在本仓库下
-   （`tmp/refs/dsh-plugin-creator → ../../../node_modules/@morning-start/dsh-factory-sdk`）。正式采用前必须先发 SDK（批次 5）。
+4. **SDK 尚未发布。** 试点把依赖写成 `^0.1.0` 只为过 `depends:bare-name`；迁入 workspace 后改成 `workspace:^`，
+   由 pnpm 链接到 `packages/sdk`。要从 npm 安装这个 Creator 的发布版，仍需先发 SDK（批次 5）。
 5. 只用了 `getService('workingDirectory')` 一处原 ctx 能力；没有更多把 Cordis Context 泄进 Creator 的需求。
+
+## 迁移（2026-12-24）
+
+- 整个目录复制到 `packages/dsh-plugin-creator`（不含克隆的 `.git`；克隆是 `--depth 1`，未带入 git 历史）。
+- SDK 依赖从 `^0.1.0` 改为 `workspace:^`；`pnpm install` 后 `packages/dsh-plugin-creator/node_modules/@morning-start/dsh-factory-sdk` 链接到 `packages/sdk`。
+- `tmp/refs/dsh-plugin-creator` 删除（不再有第二份可编辑副本）。
+- 迁移后从新位置重跑：`check-project` 18 pass / 0 fail，`try-tool` smoke ok，根 `pnpm run check` 通过。

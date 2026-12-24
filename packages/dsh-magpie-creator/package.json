@@ -1,0 +1,81 @@
+{
+  "name": "@morning-start/dsh-magpie-creator",
+  "version": "0.5.2",
+  "type": "module",
+  "description": "magpie 插件开发工具包（DeepSeek Harness）：一个 magpie 模式（agent preset），加上开发、调试、测试和发布 magpie 插件用的工具、技能和模板。",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morning-start/dsh-magpie-creator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/morning-start/dsh-magpie-creator/issues"
+  },
+  "homepage": "https://github.com/morning-start/dsh-magpie-creator#readme",
+  "author": "morning-start",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./tools": "./index.js",
+    "./lib/*": "./lib/*",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "new": "node scripts/new-plugin.mjs",
+    "repo": "node scripts/repo-handler.mjs",
+    "check": "node scripts/check-plugin.mjs",
+    "check:load": "node scripts/check-plugin.mjs --load",
+    "check:registry": "node scripts/check-registry.mjs",
+    "sandbox": "node scripts/sandbox.mjs",
+    "try": "node scripts/try.mjs",
+    "release": "node scripts/release.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "check:patch": "node scripts/check-patch.mjs .",
+    "check:skills": "node scripts/check-skills.mjs",
+    "check:project": "node scripts/check-project.mjs .",
+    "accept": "node scripts/accept-plugin.mjs .",
+    "check:privacy": "node scripts/check-privacy.mjs .",
+    "check:privacy:all": "node scripts/check-privacy.mjs . --all"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "skills",
+    "templates",
+    "scripts",
+    "errors",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "market.json",
+    "README.md"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "magpie",
+    "magpie-plugin",
+    "opencode-plugin",
+    "gateway-middleware",
+    "agent-preset"
+  ],
+  "engines": {
+    "node": ">=22.15",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@morning-start/dsh-factory-sdk": "workspace:^"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

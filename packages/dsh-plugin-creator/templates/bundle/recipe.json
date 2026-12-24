@@ -1,0 +1,314 @@
+{
+  "name": "bundle",
+  "version": 2,
+  "description": "A DSH plugin bundle: manifest, patch layer, entry module, locale dictionaries, icon, README, marketplace claim, project checks, and release workflow — mounted either as one Host row (every preset) or as rows inside one preset (no Host row), optionally with an example tool and a skill.",
+  "variables": [
+    {
+      "name": "withTool",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "name": "withSkill",
+      "type": "boolean",
+      "default": false
+    },
+    {
+      "name": "packageName",
+      "required": true,
+      "transform": "trim",
+      "pattern": "^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$",
+      "patternMessage": "use a lowercase npm name such as \"dsh-plugin-my-thing\" or \"@scope/my-thing\"",
+      "message": "the npm package name"
+    },
+    {
+      "name": "title",
+      "required": true,
+      "transform": "single-line",
+      "message": "the name users see in Plugin Manager"
+    },
+    {
+      "name": "description",
+      "required": true,
+      "transform": "trim",
+      "message": "what the plugin does, in the user's language"
+    },
+    {
+      "name": "version",
+      "default": "0.1.0",
+      "transform": "trim",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$"
+    },
+    {
+      "name": "dshRange",
+      "default": "^0.3.0-rc.3",
+      "transform": "trim",
+      "pattern": "^(\\*|[\\^~]?\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?)$",
+      "patternMessage": "use a semver range such as \"^0.3.0-rc.3\""
+    },
+    {
+      "name": "scope",
+      "default": "host",
+      "transform": "trim",
+      "pattern": "^(host|preset)$",
+      "patternMessage": "use \"host\" (one row mounted for every session) or \"preset\" (rows appended inside the Creator-mode preset, no Host row)"
+    },
+    {
+      "name": "rowId",
+      "derive": "rowId",
+      "transform": "trim",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "patternMessage": "use lowercase letters, digits, and hyphens, starting with a letter"
+    },
+    {
+      "name": "toolName",
+      "derive": "toolName",
+      "when": "withTool",
+      "transform": "trim",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "patternMessage": "use lowercase letters, digits, and underscores"
+    },
+    {
+      "name": "skillName",
+      "derive": "skillName",
+      "when": "withSkill",
+      "transform": "trim",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "patternMessage": "use lowercase letters, digits, and hyphens"
+    },
+    {
+      "name": "titleZh",
+      "transform": "single-line"
+    },
+    {
+      "name": "descriptionZh",
+      "transform": "trim"
+    },
+    {
+      "name": "hasZh",
+      "derive": "hasZh"
+    },
+    {
+      "name": "presetScope",
+      "derive": "presetScope"
+    },
+    {
+      "name": "shippedPresetBlock",
+      "derive": "shippedPresetBlock"
+    },
+    {
+      "name": "summary",
+      "derive": "summary"
+    },
+    {
+      "name": "verify",
+      "derive": "verify"
+    },
+    {
+      "name": "verifyConfig",
+      "derive": "verifyConfig"
+    },
+    {
+      "name": "manifestFiles",
+      "derive": "manifestFiles"
+    },
+    {
+      "name": "manifestExports",
+      "derive": "manifestExports"
+    },
+    {
+      "name": "marketLine",
+      "derive": "marketLine"
+    },
+    {
+      "name": "localeTitleZh",
+      "derive": "localeTitleZh"
+    },
+    {
+      "name": "localeDescriptionZh",
+      "derive": "localeDescriptionZh"
+    }
+  ],
+  "files": [
+    {
+      "from": "package.json.tpl",
+      "to": "package.json"
+    },
+    {
+      "from": "locale-en.json.tpl",
+      "to": "locale/en.json"
+    },
+    {
+      "from": "locale-zh.json.tpl",
+      "to": "locale/zh.json",
+      "when": "titleZh || descriptionZh"
+    },
+    {
+      "from": "cordis.patch.yml.tpl",
+      "to": "cordis.patch.yml",
+      "when": "!withSkill && !presetScope"
+    },
+    {
+      "from": "cordis.patch.skill.yml.tpl",
+      "to": "cordis.patch.yml",
+      "when": "withSkill && !presetScope"
+    },
+    {
+      "from": "cordis.patch.preset.yml.tpl",
+      "to": "cordis.patch.yml",
+      "when": "!withSkill && presetScope"
+    },
+    {
+      "from": "cordis.patch.preset-skill.yml.tpl",
+      "to": "cordis.patch.yml",
+      "when": "withSkill && presetScope"
+    },
+    {
+      "from": "index.js.tpl",
+      "to": "index.js",
+      "when": "withTool && !presetScope"
+    },
+    {
+      "from": "index.min.js.tpl",
+      "to": "index.js",
+      "when": "!withTool && !presetScope"
+    },
+    {
+      "from": "index.hostonly.js.tpl",
+      "to": "index.js",
+      "when": "presetScope"
+    },
+    {
+      "from": "tools-example.js.tpl",
+      "to": "tools/example.js",
+      "when": "withTool"
+    },
+    {
+      "from": "tools-index.js.tpl",
+      "to": "tools/index.js",
+      "when": "withTool && presetScope"
+    },
+    {
+      "from": "skill.md.tpl",
+      "to": "skills/{{skillName}}/SKILL.md",
+      "when": "withSkill"
+    },
+    {
+      "from": "README.md.tpl",
+      "to": "README.md"
+    },
+    {
+      "from": "icon.svg",
+      "to": "icon.svg"
+    },
+    {
+      "from": "market.json.tpl",
+      "to": "market.json",
+      "package": false
+    },
+    {
+      "from": "gitignore.txt",
+      "to": ".gitignore",
+      "package": false
+    },
+    {
+      "from": "gitattributes.txt",
+      "to": ".gitattributes",
+      "package": false
+    },
+    {
+      "from": "checks.json.tpl",
+      "to": "checks.json",
+      "when": "!hasZh",
+      "package": false
+    },
+    {
+      "from": "checks.json.zh.tpl",
+      "to": "checks.json",
+      "when": "hasZh",
+      "package": false
+    },
+    {
+      "from": "github-release.yml.tpl",
+      "to": ".github/workflows/release.yml",
+      "package": false
+    }
+  ],
+  "rules": [
+    {
+      "id": "recipe:placeholder-free",
+      "type": "placeholder-free",
+      "allow": [
+        "model"
+      ]
+    },
+    {
+      "id": "recipe:files-listed",
+      "type": "files-listed",
+      "manifest": "package.json"
+    },
+    {
+      "id": "recipe:checks",
+      "type": "json-field",
+      "path": "checks.json",
+      "field": "rules"
+    },
+    {
+      "id": "recipe:standard-version",
+      "type": "json-field",
+      "path": "checks.json",
+      "field": "standard",
+      "equals": 2
+    },
+    {
+      "id": "recipe:market-line",
+      "type": "json-field",
+      "path": "market.json",
+      "field": "description.en"
+    },
+    {
+      "id": "recipe:manifest",
+      "type": "json-field",
+      "path": "package.json",
+      "field": "dsh.bundle.patch",
+      "equals": "./cordis.patch.yml"
+    },
+    {
+      "id": "recipe:entry",
+      "type": "file-exists",
+      "path": "index.js"
+    },
+    {
+      "id": "recipe:patch",
+      "type": "file-exists",
+      "path": "cordis.patch.yml"
+    },
+    {
+      "id": "recipe:patch-row",
+      "type": "file-contains",
+      "path": "cordis.patch.yml",
+      "contains": [
+        "{{packageName}}"
+      ]
+    },
+    {
+      "id": "recipe:skill-name",
+      "type": "frontmatter-name",
+      "path": "skills/{{skillName}}/SKILL.md",
+      "equals": "{{skillName}}",
+      "when": "withSkill"
+    },
+    {
+      "id": "recipe:release-workflow",
+      "type": "file-contains",
+      "path": ".github/workflows/release.yml",
+      "contains": [
+        "tags: ['v*']",
+        "gh release create"
+      ]
+    }
+  ],
+  "warnings": {
+    "derive": "warnings"
+  }
+}

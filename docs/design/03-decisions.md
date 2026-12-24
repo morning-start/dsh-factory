@@ -98,3 +98,18 @@
 - **验证**：真实 Cordis 4.2.1 lab（本地抽出安装包源码，不入库）验证本地↔托管↔本地的完整 activate/deactivate 序列；
   本机 DSH 0.3.0-rc.4 隔离 sandbox 装本 bundle + 临时 smoke Creator，重启后看到 `factory.list()` 为 `active`、
   greeting 经 config 传入、工具注册成功；去掉模块 `inject` 导出再跑，由 apply 内兜底仍激活成功。
+
+## D-011 两个参考 Creator 迁入本仓库，成为 workspace 的一等包
+
+- **定案**：`@morning-start/dsh-plugin-creator`（原 0.9.0 @ `59a7af8`）与 `@morning-start/dsh-magpie-creator`
+  （原 0.5.2 @ `b854da0`）整体复制进 `packages/dsh-plugin-creator`、`packages/dsh-magpie-creator`，
+  包名与版本不变；两者都通过 `workspace:^` 依赖 `@morning-start/dsh-factory-sdk`，并用 `defineCreatorPlugin` 接入契约。
+  `tmp/refs/` 下的参考克隆删除；原克隆是 `--depth 1`，未带入 git 历史（迁移快照是本仓库的新提交）。
+- **为什么**：试点已验证 `dsh-plugin-creator` 能接入；把两者放进同一 workspace 后，SDK 的改动可以直接联动验证它们的
+  `check-project` / `try-tool` / `node --test`，不再需要"克隆嵌在仓库里靠祖先 node_modules 解析 SDK"的巧合。
+- **配套**：`pnpm-workspace.yaml` 的 `packages/*` 已覆盖两者；根 `pnpm run check` 现在会跑 SDK 62 项 + Magpie 179 项；
+  `dsh-plugin-creator` 没有 `test` 脚本（沿用其 `check-project` / `try-tool`，从新位置运行结果不变）；根 `checks.json`
+  的 `depends:bare-name` / `inject:declared` 等规则本来就排除 `^packages/`，各 Creator 保留自己的 `checks.json` 门禁。
+- **遗留**：两个包自带的 `.github/workflows/`（tag 驱动的 release / publish）在 monorepo 里不会被 GitHub 触发（只有根
+  `.github/workflows/` 生效）——发布流水线统一留到批次 5；两个 Creator 的 README / docs / skill 里仍写着旧裸工具名（如
+  `dsh_plugin_check`），实际注册名已带 `<creatorId>.` 前缀，上游文案迁移未做。

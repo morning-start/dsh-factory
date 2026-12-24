@@ -19,6 +19,18 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/dsh-magpie-creator:
+    dependencies:
+      '@morning-start/dsh-factory-sdk':
+        specifier: workspace:^
+        version: link:../sdk
+
+  packages/dsh-plugin-creator:
+    dependencies:
+      '@morning-start/dsh-factory-sdk':
+        specifier: workspace:^
+        version: link:../sdk
+
   packages/sdk: {}
 
 packages:
