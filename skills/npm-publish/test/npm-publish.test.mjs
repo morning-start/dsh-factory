@@ -84,6 +84,25 @@ test('the CLI trust plan prints the GitHub trust body without touching the netwo
   }
 })
 
+test('first-release refuses to publish when the trust half is not specified', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'npm-publish-first-release-'))
+  try {
+    writeFileSync(join(dir, 'package.json'), `${JSON.stringify({
+      name: '@scope/first-release-fixture',
+      version: '1.0.0',
+      description: 'a fixture for the first-release validation test',
+      exports: { '.': './index.js' },
+    })}\n`)
+    const run = spawnSync(process.execPath, [
+      script, 'first-release', dir, '--yes', '--repo', 'acme/widget',
+    ], { encoding: 'utf8' })
+    assert.equal(run.status, 2)
+    assert.match(run.stderr, /trust needs --file <workflow\.yml>/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('the CLI check subcommand reports readiness for a minimal publishable package', () => {
   const dir = mkdtempSync(join(tmpdir(), 'npm-publish-skill-'))
   try {

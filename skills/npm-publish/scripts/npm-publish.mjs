@@ -4,8 +4,8 @@
  *
  * The release mechanics and the npm account flows live in
  * `@morning-start/dsh-factory-sdk/common/*`; this file only adds the
- * agent-facing CLI: web login, registry state, generic readiness, first-publish
- * bootstrap and trusted-publisher management. The human still opens the
+ * agent-facing CLI: web login, registry state, generic readiness, first-release
+ * bootstrap (publish + trusted publisher) and trusted-publisher management. The human still opens the
  * authorization URL; the script owns the registry requests and polling.
  */
 import { existsSync, readFileSync } from 'node:fs'
@@ -203,9 +203,7 @@ async function cmdLogin(positional, flags) {
   return 0
 }
 
-async function cmdFirstPublish(positional, flags) {
-  const directory = positional[1]
-  if (!directory) throw new Error('usage: first-publish <directory> --yes [--dry-run] [--tag <tag>] [--otp <code>] [--tarball <path>]')
+function runFirstPublish(directory, flags) {
   const registry = typeof flags.registry === 'string' ? flags.registry : DEFAULT_REGISTRY
   const dryRun = flags['dry-run'] === true
   if (!dryRun && readNpmToken({ registry }) === undefined) {
@@ -230,9 +228,44 @@ async function cmdFirstPublish(positional, flags) {
     nodeOptions: dryRun ? undefined : `--require "${preload}"`,
     env: dryRun ? undefined : { npm_config_browser: 'false', npm_config_registry: registry },
   })
+  return result
+}
+
+async function cmdFirstRelease(positional, flags) {
+  const directory = positional[1]
+  if (!directory) {
+    throw new Error('usage: first-release <directory> --yes --file <workflow.yml> [--repo owner/repo] [--dry-run] [--tarball <path>]')
+  }
+  // Validate both halves before the irreversible npm publish. A missing repo or
+  // workflow must not leave a published package without the trust it needs.
+  const trustOptions = trustPlanOptions(directory, flags)
+  const trustBody = buildGithubTrustBody(trustOptions)
+  const result = runFirstPublish(directory, flags)
   if (result.output) console.log(result.output)
-  console.log(`ok: ${result.ok} (${result.dryRun ? 'dry run' : 'published'})`)
-  return result.ok ? 0 : 1
+  console.log(`publish: ok=${result.ok} (${result.dryRun ? 'dry run' : 'published'})`)
+  if (!result.ok) return 1
+  if (result.dryRun) {
+    console.log(`trust-plan: ${trustOptions.packageName}`)
+    console.log(JSON.stringify(trustBody, null, 2))
+    console.log('trust: skipped in dry run')
+    return 0
+  }
+
+  const registry = typeof flags.registry === 'string' ? flags.registry : DEFAULT_REGISTRY
+  const token = readNpmToken({ registry })
+  if (token === undefined) throw new Error('no npm token found; run "login" first or set NODE_AUTH_TOKEN')
+  const trust = await configureNpmTrust({
+    ...trustOptions,
+    registry,
+    onAuthUrl: printAuthUrl,
+    pollIntervalMs: 3_000,
+    timeoutMs: 300_000,
+    token,
+    otp: typeof flags.otp === 'string' ? flags.otp : undefined,
+  })
+  console.log(`trust-configured: ${trustOptions.packageName}`)
+  console.log(JSON.stringify(trust, null, 2))
+  return 0
 }
 
 async function cmdVerify(positional, flags) {
@@ -349,7 +382,7 @@ function usage() {
   node scripts/npm-publish.mjs check <directory> [--require <file>]...
   node scripts/npm-publish.mjs version <directory> [patch|minor|major|x.y.z]
   node scripts/npm-publish.mjs pack <directory> [--out <directory>]
-  node scripts/npm-publish.mjs first-publish <directory> --yes [--dry-run] [--tag <tag>] [--otp <code>] [--tarball <path>]
+  node scripts/npm-publish.mjs first-release <directory> --yes --file <workflow.yml> [--repo owner/repo] [--dry-run] [--tag <tag>] [--otp <code>] [--tarball <path>]
   node scripts/npm-publish.mjs verify <name> <version> [--tag latest] [--attempts 20] [--interval-ms 15000]
   node scripts/npm-publish.mjs trust plan <directory> --file <workflow.yml> [--repo owner/repo] [--allow-stage-publish] [--stage-only]
   node scripts/npm-publish.mjs trust apply <directory> --file <workflow.yml> [--repo owner/repo] [--allow-stage-publish] [--stage-only]
@@ -357,7 +390,7 @@ function usage() {
   node scripts/npm-publish.mjs trust revoke <name> --id=<id>
 
 All subcommands accept --registry <url> (default ${DEFAULT_REGISTRY}).
-Long-running login / first-publish / trust commands may print auth-url: and keep polling;
+Long-running login / first-release / trust commands may print auth-url: and keep polling;
 run them as background jobs when a human needs to open the URL.`)
 }
 
@@ -380,8 +413,8 @@ export async function main(argv = process.argv.slice(2)) {
         return await cmdVersion(positional, flags)
       case 'pack':
         return await cmdPack(positional, flags)
-      case 'first-publish':
-        return await cmdFirstPublish(positional, flags)
+      case 'first-release':
+        return await cmdFirstRelease(positional, flags)
       case 'verify':
         return await cmdVerify(positional, flags)
       case 'trust':
