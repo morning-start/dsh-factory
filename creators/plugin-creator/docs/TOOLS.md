@@ -289,7 +289,7 @@ dsh-sandbox list --json               # 同理
 | `dsh-plugin-sandbox` | 用哪个沙盒、何时重建、测试阶梯、什么算「验过」、哪些验不到 | 不起实例（那是工具的事） |
 | `dsh-plugin-fix-error` | 按 `errors/` 卡片认领错误、跑规则拿坐标、修完怎么算验过 | 不写卡片正文（那是 `errors/` 的事） |
 | `dsh-plugin-npm` | 账号与 registry 那一侧：首次引导、`npm trust` 配/查/撤销、token 与 OIDC 谁优先、dist-tag、`deprecate`、报错反查 | 不管打包与演练（`dsh_plugin_release` 的事） |
-| `dsh-plugin-sdk` | 给插件做 SDK 与官方实现、支持第三方接入：四样东西分界（kit / 接入半 / 宿主运行时 / 内置实现）、两个目标、端口与契约、契约按领域流程分层（纯函数 `run` + 会话对象 `SessionContext` + Injection 注入契约）、流程与生命周期、状态命名空间与 jobs、版本号与生成闭集、测试套件、狗粮与 import / wiring / conformance 门禁 | 不写具体业务实现，不替产品决定要不要做 SDK |
+| `dsh-plugin-sdk` | 给插件做 SDK 与官方实现、支持第三方接入：SDK 是面向「一类实现」的服务中间层（先定义这一类、再用未来实现样本检验契；当前内置只是第一个样本）、四样东西分界（kit / 接入半 / 宿主运行时 / 内置实现）、两个目标、端口与契约、契约按领域流程分层（纯函数 `run` + 会话对象 `SessionContext` + Injection 注入契约）、流程与生命周期、状态命名空间与 jobs、未来可选能力保留且可调用、版本号与生成闭集、各形态 conformance 与示例、狗粮与 import / wiring 门禁 | 不写具体业务实现，不替产品决定要不要做 SDK |
 
 ## 回归脚本
 
