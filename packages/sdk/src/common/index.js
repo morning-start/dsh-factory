@@ -10,6 +10,7 @@
  */
 
 export * from './release.js'
+export * from './npm-account.js'
 export * from './ship.js'
 export * from './repo.js'
 export * from './market.js'

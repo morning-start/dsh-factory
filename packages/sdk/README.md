@@ -7,10 +7,10 @@ layers with a one-way dependency between them:
 - the **hosted half** — the Creator contract, lifecycle/orchestration, the DSH
   adapter and the factory service;
 - the **common capability layer** (`./common/*`) — operations that are the same
-  across implementation classes and products: npm release mechanics, repository
-  setup, market-entry mechanics, privacy scanning, the generic rule engine,
-  template generation and filesystem helpers. Node built-ins only; no class
-  contract, host, or product default.
+  across implementation classes and products: npm release mechanics, npm account
+  login/trust flows, repository setup, market-entry mechanics, privacy scanning,
+  the generic rule engine, template generation and filesystem helpers. Node
+  built-ins only; no class contract, host, or product default.
 
 Creator-specific tooling is **not** SDK content. This repository is a collection
 of creators (`creators/plugin-creator`, `creators/magpie-creator`, ...); the DSH
@@ -35,6 +35,7 @@ never depends on a creator and `common/*` never learns an ecosystem's name.
 | Module | What it does |
 |---|---|
 | `release` | npm release readiness (generic), semver subset, version bump, `npm pack` surface, publish, verify, GitHub Release |
+| `npm-account` | npm web login, npmrc token read/write, web-2FA challenge polling, Trusted Publisher create/list/revoke, GitHub trust body construction; fetch/sleep/URL callback injectable |
 | `ship` | the ordered post-push pipeline: check → pack → publish → release → verify (readiness is injectable; defaults to the generic `inspectRelease`) |
 | `repo` | GitHub repository setup/alignment: `planRepository` / `createRepository` / `updateRepository` + `handleRepo` / `githubSlug`; the discovery `topic` is required caller data, never defaulted |
 | `market` | market-entry mechanics: URL → filename (`entrySlug`, `renderEntry` YAML, quoting); market schemas stay in the class layer |
