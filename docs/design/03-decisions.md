@@ -158,3 +158,34 @@
 - **report / conformance 接入工具**：`dsh_project_check` 的 `execute` 用 `createReport` 得到 `ok/summary/checks`，`renderProjectChecks` 用 `formatFindings` 渲染；`dsh_plugin_check` 追加 `creator:conformance`（`checkCreatorPackage`：只看声明 SDK 依赖的包，扫 exports / main 的候选模块，文本同时提到 `manifest` 与 `activateCreator` 才 import；通过则 pass，问题并入 fail），并通过 `createReport` 重算 summary；工具描述与 `docs/contracts/tools.json` 同步重生成。
 - **测试**：SDK 测试 71 → 80（新增 `checkCreatorPackage` 5 项、workflow 参数化 / handleRepo 4 项）；`try-conform` / `try-adopt` / `try-generate` / `try-tool` 全绿；magpie 179 项全绿；plugin-creator 14 个 `try-*` 全绿、`check-project` 18/18。
 - **注意**：`dsh_plugin_check` 的 conformance 步骤会 import 并激活 Creator（mock 上下文），不再纯静态；只对声明 SDK 依赖且导出 Creator 的包发生。
+
+## D-015 公共能力层（common）：与实现类无关的通用操作独立成层
+
+- **定案**：`@morning-start/dsh-factory-sdk` 在原有托管半 / 独立半之间插入一个**公共能力层** `./common/*`，
+  放「换一个实现类语义也不变」的操作：npm 发包机制（semver、就绪检查、`npm pack` 面、publish、registry 核对、
+  GitHub Release）、发布流水线 `ship`、GitHub 仓库创建/对齐、市场条目机制（URL → 文件名、YAML 渲染）、隐私扫描、
+  通用规则引擎与 `checks.json` 运行器、模板引擎、git 远端工具、fs / 路径守卫。
+- **依赖方向**：类 SDK / 产品 → 公共能力；公共能力只依赖 Node 内建，不 import `contract` / `core` / `dsh` /
+  `workflow` / `infra` / `report`，不读产品默认路径、不写死产品 topic 或仓库名。
+- **产品默认值由调用方注入**：
+  - 仓库 topic：公共 `handleRepo` / `planRepository` 不再有默认值，缺 topic 直接拒绝；`workflow/repo.js` 作为
+    DSH wrapper 注入 `dsh-plugin`，magpie 的 `lib/repo.mjs` 直接依赖 `common/repo` 并注入 `magpie-plugin`。
+  - npm 发布兜底：公共 `resolvePublisher` 只探测 npm 与调用方传入的 `pnpmPaths`；DSH 的 runtime pnpm 路径与
+    `dshVersion` / `dsh.bundle.patch` / `engines.dsh` 兼容性检查、sandbox `rehearseRelease` 留在 `workflow/release.js`。
+  - 发布就绪检查：公共 `inspectRelease` 是通用 npm 检查（`requiredFiles` 默认 manifest + README，`extraChecks`
+    可追加），DSH 的 `icon.svg` / patch / 兼容性作为 wrapper 的额外检查注入。
+  - 市场条目：公共层只放 `entrySlug` / `renderEntry` / YAML 引号规则；分类表、字段顺序、校验规则、`dsh-plugin`
+    topic 检查仍属 `workflow/market.js`。
+  - 规则引擎：公共层实现通用规则类型（file-exists、doc-links、locale-parity、import-boundary、no-console、
+    placeholder-free、files-listed、json-field、frontmatter-name、contract-drift 等）并接受 `options.handlers`；
+    DSH 规则处理器（session-message-identity、undeclared-inject、bare-name-dependency、manifest-shape、
+    custom-session-event、errors-card、template-variants、release-pipeline、module-shape、sandbox-conflation）
+    移到 `workflow/rules.js`，由 `workflow/checks.js` 连同 `checks.json` / `dsh-checks.json` 配置名一起注入。
+- **兼容**：`workflow/release|ship|repo|market|checks|rules` 与 `infra/fs-walk|path-guard`、
+  `workflow/generate|privacy` 保留旧子路径（wrapper 或 re-export shim）；`package.json` 新增 `./common`、
+  `./common/*` exports。
+- **门禁**：`test/boundary.test.mjs` 断言公共层的 import 闭包只在 Node 内建与 `common/` 内，且公共层源码不出现
+  产品名（dsh / deepseek / magpie）；`test/common.test.mjs` 在普通 Node 里独立验证 release / repo / market /
+  规则引擎 / checks。
+- **验证**：SDK 测试 87 pass（新增 common 5 项 + boundary 公共层 2 项）；magpie 179 项全绿；plugin-creator 14 个
+  `try-*` 全绿、`check-project` 18/18。

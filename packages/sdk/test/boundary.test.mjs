@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const src = resolve(here, '..', 'src')
+const commonRoot = resolve(src, 'common')
 const standaloneRoots = ['workflow', 'infra'].map(name => resolve(src, name))
+const allStandaloneRoots = [commonRoot, ...standaloneRoots]
 const sharedReport = resolve(src, 'report.ts')
 
 function walk(dir) {
@@ -17,6 +19,10 @@ function walk(dir) {
     else if (/\.(?:js|ts)$/.test(name) && !name.endsWith('.d.ts')) out.push(full)
   }
   return out
+}
+
+function isInside(root, target) {
+  return target === root || target.startsWith(root + '\\') || target.startsWith(root + '/')
 }
 
 /**
@@ -35,6 +41,26 @@ function specifiersOf(text) {
   return [...new Set([...staticOnes, ...dynamicOnes])]
 }
 
+test('common is a leaf: Node built-ins and its own files only', () => {
+  const violations = []
+  for (const file of walk(commonRoot)) {
+    const text = readFileSync(file, 'utf8')
+    for (const specifier of specifiersOf(text)) {
+      const where = `${relative(src, file)} -> ${specifier}`
+      if (specifier.startsWith('node:')) continue
+      if (!specifier.startsWith('.')) {
+        violations.push(`${where} (bare package: the common layer must use Node built-ins only)`)
+        continue
+      }
+      const target = resolve(dirname(file), specifier)
+      if (!isInside(commonRoot, target)) {
+        violations.push(`${where} (crosses out of common into a class SDK, host or product module)`)
+      }
+    }
+  }
+  assert.deepEqual(violations, [])
+})
+
 test('workflow and infra stay independent of the hosted runtime, DSH, Cordis and external packages', () => {
   const violations = []
   for (const file of standaloneRoots.flatMap(root => walk(root))) {
@@ -47,9 +73,21 @@ test('workflow and infra stay independent of the hosted runtime, DSH, Cordis and
         continue
       }
       const target = resolve(dirname(file), specifier)
-      const insideStandalone = standaloneRoots.some(root => target === root || target.startsWith(root + '\\') || target.startsWith(root + '/'))
-      if (insideStandalone || target === sharedReport) continue
-      violations.push(`${where} (crosses out of workflow/infra into the hosted half)`)
+      const allowed = allStandaloneRoots.some(root => isInside(root, target)) || target === sharedReport
+      if (!allowed) {
+        violations.push(`${where} (crosses out of workflow/infra/common into the hosted half)`)
+      }
+    }
+  }
+  assert.deepEqual(violations, [])
+})
+
+test('the common layer carries no product defaults or host references', () => {
+  const violations = []
+  for (const file of walk(commonRoot)) {
+    const text = readFileSync(file, 'utf8')
+    if (/dsh|deepseek|magpie/i.test(text)) {
+      violations.push(relative(src, file))
     }
   }
   assert.deepEqual(violations, [])

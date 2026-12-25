@@ -32,7 +32,7 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
   `cordis.patch.yml` (the Host row + the two preset declarations `dsh creator` and `magpie creator`),
   `creators/plugin-creator` and `creators/magpie-creator` (tools, skills, templates, lib, tests, docs).
 - `packages/sdk` — `@morning-start/dsh-factory-sdk`: one package with a hosted
-  half and a standalone half.
+  half, a class-agnostic common capability layer, and a DSH workflow half.
   - Hosted half: `./contract` (manifest and CreatorContext types,
     `validateManifest`, resource-key rules), `./core` (`ResourceQueue`,
     `CreatorRegistry`, `createCreatorContext`), `defineCreatorPlugin`
@@ -41,16 +41,22 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
     disappears), `createFactoryService` (the host service mounted by
     `index.js`), and `./testing` (`createMockContext`, `validateManifest`,
     `checkCreatorConformance`, `checkCreatorPackage`).
-  - Standalone half: `./workflow/*` (`release`, `ship`, `repo`, `market`,
-    `checks`, `rules`, `rule-types`, `bundle-check`, `errors-card`, `generate`,
-    `scaffold`, `standard`, `conform`, `adopt`, `privacy`, `sandbox`,
-    `test-model`, `ui`), `./infra/*` (`fs-walk`, `path-guard`) and `./report`.
-    These import only Node built-ins and never touch `contract` / `core` /
-    `dsh`, Cordis or DSH — a boundary test (`test/boundary.test.mjs`) guards
-    that. The bundle scheme's product assets (templates, shipped preset patch,
-    workflow template + marker) are named in
-    `creators/plugin-creator/lib/bundle-assets.js`; the creator's `lib/*.js`
-    are thin wrappers that inject those paths.
+  - Common capability layer: `./common/*` — `release` (npm readiness, version
+    bump, pack/publish/verify, GitHub Release), `ship`, `repo` (topic injected
+    by the caller), `market` (entry mechanics), `privacy`, `checks`, `rules`
+    (generic engine + `handlers`), `rule-types`, `generate`, `git` and
+    `infra/*` (`fs-walk`, `path-guard`). It imports only Node built-ins and its
+    own files; no class contract, host or product default.
+  - DSH workflow half: `./workflow/*` — DSH wrappers over common (`release`,
+    `ship`, `repo`, `market`, `checks`, `rules`), the DSH bundle scheme
+    (`bundle-check`, `errors-card`, `generate`, `scaffold`, `standard`,
+    `conform`, `adopt`), `sandbox`, `test-model`, `ui`, plus `./report` and
+    compatibility `./infra/*`. It never touches `contract` / `core` / `dsh`,
+    Cordis or DSH runtime. A boundary test (`test/boundary.test.mjs`) guards
+    both import directions and the absence of product defaults in common. The
+    bundle scheme's product assets (templates, shipped preset patch, workflow
+    template + marker) are named in `creators/plugin-creator/lib/bundle-assets.js`;
+    the creator's `lib/*.js` are thin wrappers that inject those paths.
 - `docs/design/` — the basic design: [overview](docs/design/README.md),
   [contract](docs/design/01-contract.md),
   [queue and lifecycle](docs/design/02-orchestration.md),

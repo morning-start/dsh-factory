@@ -1,14 +1,19 @@
 # @morning-start/dsh-factory-sdk
 
 One package for Creator authors, factory hosts, and plugin developers who want
-the reusable development workflows without installing any host. It has two
-halves with a one-way dependency between them:
+the reusable development workflows without installing any host. It has three
+layers with a one-way dependency between them:
 
 - the **hosted half** — the Creator contract, lifecycle/orchestration, the DSH
   adapter and the factory service;
-- the **standalone half** — workflow engines, infrastructure and report shapes
-  that run in a plain Node process (Node built-ins only; no host, no Cordis,
-  no DSH runtime).
+- the **common capability layer** (`./common/*`) — operations that are the same
+  across implementation classes and products: npm release mechanics, repository
+  setup, market-entry mechanics, privacy scanning, the generic rule engine,
+  template generation and filesystem helpers. Node built-ins only; no class
+  contract, host, or product default;
+- the **DSH workflow half** (`./workflow/*`) — the DSH bundle/creator scheme and
+  the DSH-specific wrappers over common (DSH readiness checks, sandbox
+  rehearsal, the DSH rule vocabulary/handlers, DSH market schema).
 
 ## Entry points
 
@@ -19,34 +24,51 @@ halves with a one-way dependency between them:
 | `./core` | `ResourceQueue`, `CreatorRegistry`, `createCreatorContext` — for someone embedding their own host |
 | `./testing` | `createMockContext`, `validateManifest`, `checkCreatorConformance`, `checkCreatorPackage` |
 | `./report` | `Finding` / `Report` / `StepResult` types and pure helpers (`createReport`, `summarizeFindings`, `failuresOf`, `formatFinding`, `formatFindings`) |
-| `./workflow/*` | the development workflow modules (see below) |
-| `./infra/*` | low-level helpers shared by workflow modules (`fs-walk`, `path-guard`) |
+| `./common`, `./common/*` | the class-agnostic common capability layer (see below) |
+| `./workflow/*` | the DSH workflow modules: DSH scheme engines + DSH wrappers over common |
+| `./infra/*` | compatibility forwarders into `./common/infra/*` (`fs-walk`, `path-guard`) |
+
+`./common/*` currently ships:
+
+| Module | What it does |
+|---|---|
+| `release` | npm release readiness (generic), semver subset, version bump, `npm pack` surface, publish, verify, GitHub Release |
+| `ship` | the ordered post-push pipeline: check → pack → publish → release → verify (readiness is injectable; defaults to the generic `inspectRelease`) |
+| `repo` | GitHub repository setup/alignment: `planRepository` / `createRepository` / `updateRepository` + `handleRepo` / `githubSlug`; the discovery `topic` is required caller data, never defaulted |
+| `market` | market-entry mechanics: URL → filename (`entrySlug`, `renderEntry` YAML, quoting); market schemas stay in the class layer |
+| `privacy` | `scanPrivacy(root, { authorEmails, include })` — credential, home-path and author-email scan with redacted findings |
+| `checks` | generic `checks.json` project-check runner (`configNames`, `ruleTypes`, `handlers` injectable) |
+| `rules` | generic rule engine + class-agnostic rule types; `options.handlers` adds class-specific types |
+| `rule-types` | the common rule-type vocabulary |
+| `generate` | the generic recipe-driven template engine |
+| `git` | git remote helpers (`run`, `readRemote`) |
+| `infra/fs-walk`, `infra/path-guard` | the shared low-level filesystem helpers |
 
 `./workflow/*` currently ships:
 
 | Module | What it does |
 |---|---|
-| `release` | npm release readiness, version bump, `npm pack` surface, publish, verify, GitHub Release, rehearse |
-| `ship` | the ordered post-push pipeline: check → pack → publish → release → verify |
-| `repo` | GitHub repository setup/alignment: `planRepository` / `createRepository` / `updateRepository` (plan first, injectable exec, per-step report) plus the compact `handleRepo` / `githubSlug` pair with a configurable `topic` |
-| `market` | DSH plugin-market entry: build, validate, render, repository checks |
-| `checks` | `checks.json` project-check runner |
-| `rules` | the rule engine + the domain rule implementations |
-| `rule-types` | the rule-type vocabulary |
+| `release` | DSH readiness (bundle patch + running-DSH compatibility), runtime-pnpm publisher fallback, `rehearseRelease` in a DSH sandbox; re-exports the common npm mechanics |
+| `ship` | `shipRelease` with DSH readiness as the default first step |
+| `repo` | DSH repository setup with the `dsh-plugin` topic as the product default |
+| `market` | DSH plugin-market entry: build, validate, repository checks (uses the common entry mechanics) |
+| `checks` | DSH project-check runner over the common engine with the DSH rule vocabulary/handlers |
+| `rules` | the DSH rule handlers (`session-message-identity`, `undeclared-inject`, `manifest-shape`, `errors-card`, `template-variants`, `release-pipeline`, …) and the existing `runRules` / `maskSource` / `offsetOfLine` exports |
+| `rule-types` | the DSH rule-type vocabulary |
 | `bundle-check` | read-only structural check of a DSH bundle (manifest, patch, locale/icon exports, skills, privacy, capabilities) |
 | `errors-card` | parse and validate the `errors/` card format |
-| `generate` | recipe-driven template generator (the generic engine) |
 | `scaffold` | the DSH bundle scheme: recipe-driven bundle generation; callers pass `recipe` and (for preset scope) `presetSource` — no product path is baked in |
 | `standard` | the DSH bundle standard data: required files, rules, standard version, manifest items |
 | `conform` | audit a project against the DSH bundle standard, plan and apply normalisation; callers inject `templateDir`, `workflowTemplate`, `workflowMarker` and `presetSource` |
 | `adopt` | the adoption vocabulary over `conform`: `auditProject`, `planAdoption`, `applyAdoption`, `adopt` |
-| `privacy` | `scanPrivacy(root, { authorEmails, include })` — credential, home-path and author-email scan with redacted findings |
 | `sandbox` | isolated DSH sandbox lifecycle (create/start/stop/status/doctor/update/rename/remove/http/seed/model) |
 | `test-model` | capture the user's test model once and apply it to new sandboxes |
 | `ui` | headless-browser (CDP) screenshots, assertions and real input for a sandbox page |
 
-`./infra/fs-walk` and `./infra/path-guard` are the shared low-level helpers the
-workflow modules import.
+`workflow/generate`, `workflow/privacy`, `workflow/release` (the generic half),
+`workflow/ship`, `workflow/repo`, `workflow/market`, `workflow/checks` and
+`workflow/rules` keep their old import paths as thin wrappers or re-exports over
+`common/*`, so existing callers keep working.
 
 ## Creator uses one helper
 
@@ -85,7 +107,7 @@ the installed factory; without it every Creator gets its own local runtime.
 ## Standalone workflows
 
 ```ts
-import { inspectRelease, packRelease } from '@morning-start/dsh-factory-sdk/workflow/release'
+import { inspectRelease, packRelease } from '@morning-start/dsh-factory-sdk/common/release'
 
 const report = await inspectRelease('/path/to/plugin')
 if (report.ok) {
@@ -93,11 +115,14 @@ if (report.ok) {
 }
 ```
 
-These modules do not import `contract`, `core`, `dsh`, Cordis, DSH or any
-third-party package (a test — `test/boundary.test.mjs` — scans the import
-graph and fails when that boundary is crossed). They do not do anything at
-import time and take all paths/options as arguments; product-specific template
-and preset files stay in the product package, not here.
+`common/*` imports only Node built-ins and its own files — a test
+(`test/boundary.test.mjs`) scans the import graph and fails when a common module
+reaches a class contract, host, product module, or third-party package, and
+also fails if the common source names a product (`dsh`, `deepseek`, `magpie`).
+`workflow/*` and `infra/*` stay independent of `contract`/`core`/`dsh` as well,
+and may depend on `common/*` in one direction only. Nothing does work at import
+time, every path/option is an argument, and product-specific template, preset
+and schema data stay in the product package.
 
 That includes the DSH bundle scheme (`scaffold` / `standard` / `conform` /
 `adopt`): the engines live here but take the product assets as options —

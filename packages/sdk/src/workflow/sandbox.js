@@ -21,7 +21,7 @@ import { createServer } from 'node:net'
 import { cpSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
-import { recursionMessage, recursionRisk } from '../infra/path-guard.js'
+import { recursionMessage, recursionRisk } from '../common/infra/path-guard.js'
 
 /** The one folder under the system temp directory where sandbox data lives. */
 export const DATA_DIR_NAME = 'dsh-sandboxes'

@@ -1,7 +1,7 @@
 {
   "name": "@morning-start/dsh-factory-sdk",
   "version": "0.1.0",
-  "description": "The DSH Factory SDK: the Creator contract, orchestration core and DSH adapters (defineCreatorPlugin, createFactoryService), plus a standalone half (workflow/*, infra/*, report, testing conformance) that runs on Node built-ins without the factory.",
+  "description": "The DSH Factory SDK: the Creator contract, orchestration core and DSH adapters (defineCreatorPlugin, createFactoryService), a common capability layer (common/*: npm release, repository, market, privacy, rule engine) and a DSH workflow half (workflow/*, infra/*, report, testing conformance) that runs on Node built-ins without the factory.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -27,6 +27,14 @@
     "./report": {
       "types": "./dist/report.d.ts",
       "default": "./dist/report.js"
+    },
+    "./common": {
+      "types": "./dist/common/index.d.ts",
+      "default": "./dist/common/index.js"
+    },
+    "./common/*": {
+      "types": "./dist/common/*.d.ts",
+      "default": "./dist/common/*.js"
     },
     "./workflow/*": {
       "types": "./dist/workflow/*.d.ts",

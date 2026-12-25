@@ -15,7 +15,7 @@
 |---|---|---|---|---|
 | Factory 用户 | 装插件的人 | `dsh plugin install` / Plugin Manager | 安装/卸载 bundle | 不需要写 Creator 代码 |
 | Creator 作者 | 第三方或自己 | 依赖 SDK 包 | 声明 `creatorManifest`、实现 `activate`、用 `defineCreatorPlugin` 导出插件；只通过 `CreatorContext` 操作资源 | 拿不到 Cordis `Context`、队列实例、其他 Creator 的配置或命名空间 |
-| SDK | `@morning-start/dsh-factory-sdk` | Creator 与 Host 插件共同依赖 | `./contract` 协议（类型 + 校验 + testing 规则）；`./core` 编排（ResourceQueue、CreatorRegistry、Context 工厂）；`defineCreatorPlugin` 运行时自动选托管或本地降级 | 不自己激活；不 import Cordis 运行时 |
+| SDK | `@morning-start/dsh-factory-sdk` | Creator 与 Host 插件共同依赖 | `./contract` 协议（类型 + 校验 + testing 规则）；`./core` 编排（ResourceQueue、CreatorRegistry、Context 工厂）；`defineCreatorPlugin` 运行时自动选托管或本地降级；`./common` 与实现类无关的公共能力 | 不自己激活；不 import Cordis 运行时；`common` 不 import 类契约 / 宿主 / 产品 |
 | Host 插件 | 根包 `@morning-start/dsh-factory` | DSH Host 行 `dsh-factory` | 提供 `dsh-factory` 服务（共享 Registry + Queue + HostServices 适配）；发现/注册 Creator | 不重复实现队列与状态机（都用 SDK 的 core） |
 
 ## 包与依赖方向（2 个发布物）
@@ -26,6 +26,7 @@
          ├─ ./contract   协议：类型 + 纯函数（validateManifest、qualifyKey…）+ 规则
          ├─ ./core       编排：ResourceQueue、CreatorRegistry、createCreatorContext
          ├─ ./testing    createMockContext + validateManifest
+         ├─ ./common     公共能力：npm 发布 / 仓库 / 市场机制 / 隐私 / 规则引擎 / 模板 / fs
          └─ 根入口        defineCreatorPlugin（DSH 插件三面：name / Config / apply）
 
 第三方 Creator ──依赖──▶ @morning-start/dsh-factory-sdk
@@ -81,6 +82,7 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 | 4.5 | 两个参考 Creator **拆进根插件**：`creators/plugin-creator`、`creators/magpie-creator`，各自挂在自己的 preset（`dsh creator` / `magpie creator`），不覆盖官方预设；均走 `defineCreatorPlugin` 并做真实 sandbox 验证 | 完成（见 05） |
 | 4.6 | SDK 拆出独立半：`workflow/*`、`infra/*`、`report` + 边界测试；creator lib 变 shim；`testing` 加 conformance 套件 | 完成（见 D-012） |
 | 4.7 | bundle scheme 参数化下沉 SDK（模板/预设/workflow 模板由 wrapper 注入）；magpie repo/privacy 并入 SDK；`dsh_project_check` 走 `createReport`、`dsh_plugin_check` 加 `creator:conformance` | 完成（见 D-014） |
+| 4.8 | 抽公共能力层 `common/*`：npm 发布、仓库、市场机制、隐私、规则引擎、模板与 fs；产品默认值与 DSH 专属逻辑留在 `workflow/*` wrapper；边界测试守公共层为叶子 | 完成（见 D-015） |
 | 5 | 发布 SDK → factory（本次不发布） | 未开始 |
 
 ## v1 明确不做

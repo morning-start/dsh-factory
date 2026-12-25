@@ -1,5 +1,5 @@
 /**
- * Plugin-market entry: build it, validate it, and check what only GitHub knows.
+ * DSH plugin-market entry: build it, validate it, and check what only GitHub knows.
  *
  * The marketplace asks for one YAML file per plugin, and every field is a claim a
  * reviewer checks against the code. So the entry is generated from the package
@@ -11,14 +11,19 @@
  * - `description.en` must be one line, non-empty, and end with a period;
  * - a description containing ": " must be quoted, or YAML reads a nested key.
  *
- * Two rules cannot be checked offline — repository age and the `dsh-plugin`
- * topic — so they are reported separately, as findings, instead of being
- * pretended into the validator.
+ * The generic mechanics (URL → filename, YAML rendering) live in the common
+ * capability layer; this module supplies the DSH marketplace's field list,
+ * categories and rules.
  */
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readRemote } from '../common/git.js'
+import { entrySlug, renderEntry as commonRenderEntry } from '../common/market.js'
+
+export { entrySlug }
+export { readRemote }
 
 /** The categories the marketplace accepts today. */
 export const CATEGORIES = [
@@ -67,20 +72,6 @@ function readMarket(directory) {
   return { ...parsed, path }
 }
 
-/** `owner/repo` from the git remote, normalising ssh and https forms. */
-export function readRemote(directory) {
-  const run = spawnSync('git remote get-url origin', {
-    cwd: directory,
-    encoding: 'utf8',
-    shell: true,
-    windowsHide: true,
-  })
-  if (run.status !== 0) return undefined
-  const url = (run.stdout ?? '').trim()
-  const match = /github\.com[:/]([^/]+)\/([^/\s]+?)(?:\.git)?$/.exec(url)
-  return match === null ? undefined : `${match[1]}/${match[2]}`
-}
-
 function readLocale(directory, language) {
   try {
     const parsed = JSON.parse(readFileSync(join(directory, 'locale', `${language}.json`), 'utf8'))
@@ -94,18 +85,6 @@ function readLocale(directory, language) {
 function firstSentence(text) {
   const match = /^.*?[.。](?=\s|$)/.exec(String(text).trim())
   return match === null ? String(text).trim() : match[0]
-}
-
-/**
- * The filename the marketplace derives from `url`.
- * A subdirectory URL (`.../tree/main/packages/x`) gets `--packages-x`.
- */
-export function entrySlug(url) {
-  const match = /^https:\/\/github\.com\/([^/]+)\/([^/]+)(?:\/tree\/[^/]+\/(.+))?$/.exec(String(url))
-  if (match === null) return undefined
-  const [, owner, repo, subdirectory] = match
-  const base = `${owner}__${repo}`
-  return subdirectory === undefined ? `${base}.yml` : `${base}--${subdirectory.replace(/\//g, '-')}.yml`
 }
 
 /**
@@ -179,42 +158,12 @@ export function validateEntry(entry) {
   return { ok: failed === 0, checks, filename }
 }
 
-/** Render the entry as the YAML file the marketplace expects. */
+/** Render the entry as the YAML file the marketplace expects (DSH field order and nested descriptions). */
 export function renderEntry(entry) {
-  const lines = []
-  for (const field of FIELD_ORDER) {
-    const value = entry[field]
-    if (value === undefined) continue
-    if (field === 'description') {
-      lines.push('description:')
-      for (const language of ['en', 'zh']) {
-        if (value[language] === undefined) continue
-        // Always quoted: the published example does it, and a ": " inside the
-        // line is otherwise read as a nested key.
-        lines.push(`  ${language}: ${quote(value[language])}`)
-      }
-      continue
-    }
-    lines.push(`${field}: ${needsQuote(value) ? quote(value) : value}`)
-  }
-  return `${lines.join('\n')}\n`
-}
-
-/**
- * Plain scalars for the fields the published example leaves plain — `url`,
- * `name`, `category` — so the file reads like the ones already in the list.
- */
-function needsQuote(value) {
-  const text = String(value)
-  return /^[\s'"[\]{}#&*!|>%@`-]/.test(text)
-    || /:\s/.test(text)
-    || /\s#/.test(text)
-    || /[\s]$/.test(text)
-}
-
-/** Quote when the value would otherwise parse as something else. */
-function quote(value) {
-  return `'${String(value).replace(/'/g, "''")}'`
+  return commonRenderEntry(entry, {
+    fieldOrder: FIELD_ORDER,
+    nested: ['description'],
+  })
 }
 
 /**
