@@ -8,7 +8,7 @@
  * bootstrap and trusted-publisher management. The human still opens the
  * authorization URL; the script owns the registry requests and polling.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -205,14 +205,20 @@ async function cmdLogin(positional, flags) {
 
 async function cmdFirstPublish(positional, flags) {
   const directory = positional[1]
-  if (!directory) throw new Error('usage: first-publish <directory> --yes [--dry-run] [--tag <tag>] [--otp <code>]')
+  if (!directory) throw new Error('usage: first-publish <directory> --yes [--dry-run] [--tag <tag>] [--otp <code>] [--tarball <path>]')
   const registry = typeof flags.registry === 'string' ? flags.registry : DEFAULT_REGISTRY
   const dryRun = flags['dry-run'] === true
   if (!dryRun && readNpmToken({ registry }) === undefined) {
     throw new Error('no npm token found; run "login" first or set NODE_AUTH_TOKEN')
   }
+  const tarball = typeof flags.tarball === 'string' ? resolve(flags.tarball) : undefined
+  if (tarball !== undefined && !existsSync(tarball)) throw new Error(`tarball not found: ${tarball}`)
+  const publisher = tarball === undefined
+    ? undefined
+    : { kind: 'npm', command: `npm publish "${tarball}"` }
   const preload = fileURLToPath(new URL('./npm-tty.cjs', import.meta.url)).replace(/\\/g, '/')
   const result = publishRelease(resolve(directory), {
+    publisher,
     confirmed: flags.yes === true,
     dryRun,
     tag: typeof flags.tag === 'string' ? flags.tag : 'latest',
@@ -343,7 +349,7 @@ function usage() {
   node scripts/npm-publish.mjs check <directory> [--require <file>]...
   node scripts/npm-publish.mjs version <directory> [patch|minor|major|x.y.z]
   node scripts/npm-publish.mjs pack <directory> [--out <directory>]
-  node scripts/npm-publish.mjs first-publish <directory> --yes [--dry-run] [--tag <tag>] [--otp <code>]
+  node scripts/npm-publish.mjs first-publish <directory> --yes [--dry-run] [--tag <tag>] [--otp <code>] [--tarball <path>]
   node scripts/npm-publish.mjs verify <name> <version> [--tag latest] [--attempts 20] [--interval-ms 15000]
   node scripts/npm-publish.mjs trust plan <directory> --file <workflow.yml> [--repo owner/repo] [--allow-stage-publish] [--stage-only]
   node scripts/npm-publish.mjs trust apply <directory> --file <workflow.yml> [--repo owner/repo] [--allow-stage-publish] [--stage-only]

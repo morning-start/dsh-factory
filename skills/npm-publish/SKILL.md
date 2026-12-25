@@ -15,7 +15,7 @@ node scripts/npm-publish.mjs state <name> [version]               # 只看 regis
 node scripts/npm-publish.mjs check <dir>                          # 通用发布就绪检查
 node scripts/npm-publish.mjs version <dir> <part|version>         # patch / minor / major / x.y.z
 node scripts/npm-publish.mjs pack <dir> [--out <dir>]
-node scripts/npm-publish.mjs first-publish <dir> --yes            # 本地首版（无 provenance）
+node scripts/npm-publish.mjs first-publish <dir> --yes [--tarball <tgz>] # 本地首版（无 provenance）
 node scripts/npm-publish.mjs verify <name> <version> [--tag latest] [--attempts 20]
 node scripts/npm-publish.mjs trust plan <dir> --file <workflow.yml>
 node scripts/npm-publish.mjs trust apply <dir> --file <workflow.yml>
@@ -111,6 +111,12 @@ npm publish --access public --provenance=false --registry https://registry.npmjs
 **2FA 怎么办**：npm 自己的 `otplease()` 在非 TTY 下会直接抛 `EOTP`，并且不打印完整链接。`first-publish` 脚本用 `scripts/npm-tty.cjs` 预加载 npm，让 npm 认为 stdin/stdout 是 TTY，并以 `npm_config_browser=false`（等价 `--browser=false`）运行；npm 会打印 `Authenticate your account at:` 的完整 URL 并轮询 `doneUrl`。用户打开链接完成 2FA 后，npm 带着 OTP 重试发布。**2FA 仍然必须真人完成**，脚本不会绕过。
 
 **代价要认**：这样发出来的版本 `_npmUser` 是你本人，**没有 provenance**，且补不回来。首版发完立刻配信任（见下）。
+
+**workspace 依赖必须先打包**：如果 `package.json` 的依赖里还有 `workspace:` 协议，直接 `npm publish` / `npm pack` 会把它原样带进 registry，装包会失败。先在目录里用 `pnpm pack --pack-destination <tmp>`，检查 tarball 里的依赖已经变成 `^X.Y.Z`，再：
+
+```bash
+node scripts/npm-publish.mjs first-publish <dir> --yes --tarball <tmp>/<name>-X.Y.Z.tgz
+```
 
 ## 五、Trusted Publisher：每包一份
 
