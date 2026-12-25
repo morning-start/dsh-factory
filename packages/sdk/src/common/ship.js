@@ -16,6 +16,7 @@ import { createGithubRelease, inspectRelease, packRelease, publishRelease, verif
 /**
  * @param {string} directory
  * @param {{dryRun?: boolean, confirmed?: boolean, skipNpm?: boolean, draft?: boolean,
+ *   provenance?: boolean,
  *   tag?: string, gitTag?: string, outDir?: string, waitSeconds?: number,
  *   readiness?: () => object, packer?: Function, publisher?: Function,
  *   releaseCreator?: Function, verifier?: Function}} options
@@ -69,6 +70,7 @@ export async function shipRelease(directory, options = {}) {
         dryRun,
         access: options.access,
         otp: options.otp,
+        provenance: options.provenance,
       })
     } catch (error) {
       steps.push({ step: 'publish', ok: false, detail: error.message })

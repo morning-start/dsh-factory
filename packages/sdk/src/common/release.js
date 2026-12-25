@@ -412,6 +412,9 @@ export function publishRelease(directory, options = {}) {
   if (dryRun) flags.push('--dry-run')
   if (typeof options.access === 'string') flags.push('--access', options.access)
   if (typeof options.otp === 'string') flags.push('--otp', options.otp)
+  // pnpm only exposes the positive --provenance flag (its default is off), so
+  // the local bootstrap switch is an npm-only flag.
+  if (options.provenance === false && publisher.kind === 'npm') flags.push('--provenance=false')
 
   const run = spawnSync(`${publisher.command} ${flags.join(' ')}`, {
     cwd: directory,
