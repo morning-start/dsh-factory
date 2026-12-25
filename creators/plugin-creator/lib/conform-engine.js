@@ -35,7 +35,7 @@ import { tmpdir } from 'node:os'
 import { hostLevelRows, inspectBundle } from './bundle-check.js'
 import { readRemote } from './market.js'
 import { covers, runRules } from './rules.js'
-import { scaffold } from './scaffold.js'
+import { scaffold } from './scaffold-engine.js'
 import { MANIFEST_ITEMS, STANDARD_VERSION, resolveEntry, standardFiles, standardRules } from './standard.js'
 
 /** The marker stamped by the workflow template, when the caller supplies one. */

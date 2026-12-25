@@ -1,15 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const src = resolve(here, '..', 'src')
 const commonRoot = resolve(src, 'common')
-const standaloneRoots = ['workflow', 'infra'].map(name => resolve(src, name))
-const allStandaloneRoots = [commonRoot, ...standaloneRoots]
-const sharedReport = resolve(src, 'report.ts')
 
 function walk(dir) {
   const out = []
@@ -54,28 +51,23 @@ test('common is a leaf: Node built-ins and its own files only', () => {
       }
       const target = resolve(dirname(file), specifier)
       if (!isInside(commonRoot, target)) {
-        violations.push(`${where} (crosses out of common into a class SDK, host or product module)`)
+        violations.push(`${where} (crosses out of common into a class contract, host or product module)`)
       }
     }
   }
   assert.deepEqual(violations, [])
 })
 
-test('workflow and infra stay independent of the hosted runtime, DSH, Cordis and external packages', () => {
+test('the SDK carries no creator-specific workflow layer: creators are products, not SDK content', () => {
+  assert.equal(existsSync(resolve(src, 'workflow')), false, 'src/workflow must not exist in the SDK')
+  assert.equal(existsSync(resolve(src, 'infra')), false, 'src/infra must not exist in the SDK')
   const violations = []
-  for (const file of standaloneRoots.flatMap(root => walk(root))) {
+  for (const file of walk(src)) {
+    if (isInside(commonRoot, file)) continue
     const text = readFileSync(file, 'utf8')
     for (const specifier of specifiersOf(text)) {
-      const where = `${relative(src, file)} -> ${specifier}`
-      if (specifier.startsWith('node:')) continue
-      if (!specifier.startsWith('.')) {
-        violations.push(`${where} (bare package: the standalone half must use Node built-ins only)`)
-        continue
-      }
-      const target = resolve(dirname(file), specifier)
-      const allowed = allStandaloneRoots.some(root => isInside(root, target)) || target === sharedReport
-      if (!allowed) {
-        violations.push(`${where} (crosses out of workflow/infra/common into the hosted half)`)
+      if (specifier.includes('/workflow/') || specifier.includes('/infra/')) {
+        violations.push(`${relative(src, file)} -> ${specifier}`)
       }
     }
   }

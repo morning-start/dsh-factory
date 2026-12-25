@@ -82,7 +82,8 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 | 4.5 | 两个参考 Creator **拆进根插件**：`creators/plugin-creator`、`creators/magpie-creator`，各自挂在自己的 preset（`dsh creator` / `magpie creator`），不覆盖官方预设；均走 `defineCreatorPlugin` 并做真实 sandbox 验证 | 完成（见 05） |
 | 4.6 | SDK 拆出独立半：`workflow/*`、`infra/*`、`report` + 边界测试；creator lib 变 shim；`testing` 加 conformance 套件 | 完成（见 D-012） |
 | 4.7 | bundle scheme 参数化下沉 SDK（模板/预设/workflow 模板由 wrapper 注入）；magpie repo/privacy 并入 SDK；`dsh_project_check` 走 `createReport`、`dsh_plugin_check` 加 `creator:conformance` | 完成（见 D-014） |
-| 4.8 | 抽公共能力层 `common/*`：npm 发布、仓库、市场机制、隐私、规则引擎、模板与 fs；产品默认值与 DSH 专属逻辑留在 `workflow/*` wrapper；边界测试守公共层为叶子 | 完成（见 D-015） |
+| 4.8 | 抽公共能力层 `common/*`：npm 发布、仓库、市场机制、隐私、规则引擎、模板与 fs；边界测试守公共层为叶子 | 完成（见 D-015） |
+| 4.9 | SDK 边界校正：DSH 专属 workflow 工具全部回到 `creators/plugin-creator/lib`，SDK 只留契约 / 编排 / common；删除 `./workflow/*`、`./infra/*` exports，creator 改为从 `common/*` 取通用机制 | 完成（见 D-016） |
 | 5 | 发布 SDK → factory（本次不发布） | 未开始 |
 
 ## v1 明确不做

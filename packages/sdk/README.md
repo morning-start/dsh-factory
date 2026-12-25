@@ -1,7 +1,7 @@
 # @morning-start/dsh-factory-sdk
 
 One package for Creator authors, factory hosts, and plugin developers who want
-the reusable development workflows without installing any host. It has three
+the reusable development workflows without installing any host. It has two
 layers with a one-way dependency between them:
 
 - the **hosted half** — the Creator contract, lifecycle/orchestration, the DSH
@@ -10,10 +10,14 @@ layers with a one-way dependency between them:
   across implementation classes and products: npm release mechanics, repository
   setup, market-entry mechanics, privacy scanning, the generic rule engine,
   template generation and filesystem helpers. Node built-ins only; no class
-  contract, host, or product default;
-- the **DSH workflow half** (`./workflow/*`) — the DSH bundle/creator scheme and
-  the DSH-specific wrappers over common (DSH readiness checks, sandbox
-  rehearsal, the DSH rule vocabulary/handlers, DSH market schema).
+  contract, host, or product default.
+
+Creator-specific tooling is **not** SDK content. This repository is a collection
+of creators (`creators/plugin-creator`, `creators/magpie-creator`, ...); the DSH
+bundle scheme, DSH rule handlers, sandbox lifecycle, DSH market schema and each
+creator's presets/templates/skills/error cards live in that creator's own
+package. A creator may depend on the SDK contract and on `common/*`, but the SDK
+never depends on a creator and `common/*` never learns an ecosystem's name.
 
 ## Entry points
 
@@ -25,8 +29,6 @@ layers with a one-way dependency between them:
 | `./testing` | `createMockContext`, `validateManifest`, `checkCreatorConformance`, `checkCreatorPackage` |
 | `./report` | `Finding` / `Report` / `StepResult` types and pure helpers (`createReport`, `summarizeFindings`, `failuresOf`, `formatFinding`, `formatFindings`) |
 | `./common`, `./common/*` | the class-agnostic common capability layer (see below) |
-| `./workflow/*` | the DSH workflow modules: DSH scheme engines + DSH wrappers over common |
-| `./infra/*` | compatibility forwarders into `./common/infra/*` (`fs-walk`, `path-guard`) |
 
 `./common/*` currently ships:
 
@@ -42,33 +44,7 @@ layers with a one-way dependency between them:
 | `rule-types` | the common rule-type vocabulary |
 | `generate` | the generic recipe-driven template engine |
 | `git` | git remote helpers (`run`, `readRemote`) |
-| `infra/fs-walk`, `infra/path-guard` | the shared low-level filesystem helpers |
-
-`./workflow/*` currently ships:
-
-| Module | What it does |
-|---|---|
-| `release` | DSH readiness (bundle patch + running-DSH compatibility), runtime-pnpm publisher fallback, `rehearseRelease` in a DSH sandbox; re-exports the common npm mechanics |
-| `ship` | `shipRelease` with DSH readiness as the default first step |
-| `repo` | DSH repository setup with the `dsh-plugin` topic as the product default |
-| `market` | DSH plugin-market entry: build, validate, repository checks (uses the common entry mechanics) |
-| `checks` | DSH project-check runner over the common engine with the DSH rule vocabulary/handlers |
-| `rules` | the DSH rule handlers (`session-message-identity`, `undeclared-inject`, `manifest-shape`, `errors-card`, `template-variants`, `release-pipeline`, …) and the existing `runRules` / `maskSource` / `offsetOfLine` exports |
-| `rule-types` | the DSH rule-type vocabulary |
-| `bundle-check` | read-only structural check of a DSH bundle (manifest, patch, locale/icon exports, skills, privacy, capabilities) |
-| `errors-card` | parse and validate the `errors/` card format |
-| `scaffold` | the DSH bundle scheme: recipe-driven bundle generation; callers pass `recipe` and (for preset scope) `presetSource` — no product path is baked in |
-| `standard` | the DSH bundle standard data: required files, rules, standard version, manifest items |
-| `conform` | audit a project against the DSH bundle standard, plan and apply normalisation; callers inject `templateDir`, `workflowTemplate`, `workflowMarker` and `presetSource` |
-| `adopt` | the adoption vocabulary over `conform`: `auditProject`, `planAdoption`, `applyAdoption`, `adopt` |
-| `sandbox` | isolated DSH sandbox lifecycle (create/start/stop/status/doctor/update/rename/remove/http/seed/model) |
-| `test-model` | capture the user's test model once and apply it to new sandboxes |
-| `ui` | headless-browser (CDP) screenshots, assertions and real input for a sandbox page |
-
-`workflow/generate`, `workflow/privacy`, `workflow/release` (the generic half),
-`workflow/ship`, `workflow/repo`, `workflow/market`, `workflow/checks` and
-`workflow/rules` keep their old import paths as thin wrappers or re-exports over
-`common/*`, so existing callers keep working.
+| `common/infra/fs-walk`, `common/infra/path-guard` | the shared low-level filesystem helpers |
 
 ## Creator uses one helper
 
@@ -119,17 +95,17 @@ if (report.ok) {
 (`test/boundary.test.mjs`) scans the import graph and fails when a common module
 reaches a class contract, host, product module, or third-party package, and
 also fails if the common source names a product (`dsh`, `deepseek`, `magpie`).
-`workflow/*` and `infra/*` stay independent of `contract`/`core`/`dsh` as well,
-and may depend on `common/*` in one direction only. Nothing does work at import
-time, every path/option is an argument, and product-specific template, preset
-and schema data stay in the product package.
+The test also asserts the SDK has no creator-specific `workflow/` or `infra/`
+source tree. Nothing does work at import time, every path/option is an argument,
+and product-specific template, preset and schema data stay in the product
+package.
 
-That includes the DSH bundle scheme (`scaffold` / `standard` / `conform` /
-`adopt`): the engines live here but take the product assets as options —
-`recipe` (the recipe directory), `presetSource` (the cordis.patch.yml holding
-the shipped preset block), `templateDir`, `workflowTemplate` and
-`workflowMarker`. `creators/plugin-creator/lib/bundle-assets.js` names those
-files, and the creator's `lib/` modules are thin wrappers over this SDK.
+The built-in DSH creator is the reference consumer of this boundary:
+`creators/plugin-creator/lib/` holds its own DSH bundle scheme engines
+(`scaffold-engine.js`, `conform-engine.js`, `adopt-engine.js`), DSH wrappers
+over `common/*` (`release.js`, `ship.js`, `repo.js`, `market.js`, `checks.js`,
+`rules.js`), and product assets (`bundle-assets.js`); `creators/magpie-creator/`
+imports `common/privacy` and `common/repo` directly. Neither is SDK content.
 
 ## Host side
 

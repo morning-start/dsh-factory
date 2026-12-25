@@ -91,11 +91,11 @@ dsh plugin --profile desktop add link:<这个检出>
 templates/bundle/
   recipe.json          变量、文件、when 条件、规则、警告
   *.tpl                每个变体一个文件；永远不当作代码求值
-@morning-start/dsh-factory-sdk/workflow/generate.js  通用引擎：变量 → 文件 → 规则（在 SDK）
-@morning-start/dsh-factory-sdk/workflow/rules.js     声明式结构检查（在 SDK）
-@morning-start/dsh-factory-sdk/workflow/scaffold.js  bundle 方案：derive 钩子 + 深度 bundle 检查（在 SDK）
+@morning-start/dsh-factory-sdk/common/generate       通用引擎：变量 → 文件 → 规则（在 SDK common）
+lib/rules.js                                           声明式结构检查（本包；通用引擎在 SDK common/rules）
+lib/scaffold-engine.js                                 bundle 方案：derive 钩子 + 深度 bundle 检查（本包）
 lib/bundle-assets.js   本包的产品资产路径：模板目录、cordis.patch.yml、workflow 模板与 marker
-lib/scaffold.js        薄 wrapper：给 SDK 的 scaffold 注入上面这些路径
+lib/scaffold.js        薄 wrapper：给本包引擎的 scaffold 注入上面这些路径
 ```
 
 引擎对「插件」一无所知——这正是「新方案是一个目录」的由来：描述变量、映射文件、声明不变量，已有入口原样驱动它。
@@ -116,7 +116,7 @@ JSON 也由模板渲染，`{{name|json}}` 负责转义，于是「生成什么�
 
 | 层 | 职责 |
 |---|---|
-| **引擎**（SDK 的 `workflow/` + `infra/`；本包 `lib/` 只剩注入产品资产路径的 wrapper 与 re-export shim） | 纯粹、无依赖、可测，不知道插件是什么 |
+| **引擎**（通用引擎在 SDK `common/`；DSH 专属的 bundle scheme 引擎在本包 `lib/*-engine.js` 与 `lib/rules.js`） | 纯粹、无依赖、可测，不知道插件是什么 |
 | **方案**（`templates/`） | 把结构当数据：变量、文件映射、条件、规则 |
 | **两个前台** | 面向 agent 的工具 + 面向人的 CLI，共用同一引擎，谁都不用重写 |
 | **一个 skill** | 引擎不该编码的判断：问什么、定什么、什么算验证过 |
@@ -183,10 +183,9 @@ cordis.patch.yml      patch 层：创造模式预设覆写（无 Host 行）
 index.js              Host 半边：今天不被任何行挂载，不注册东西
 tools/index.js        预设作用域半边：工具与安装守卫
 lib/bundle-assets.js  产品资产路径：templates/bundle、cordis.patch.yml、workflow 模板与 marker
-lib/*.js              全部是薄 wrapper / re-export shim，实现在 SDK：
-                      workflow/{scaffold,standard,conform,adopt,bundle-check,generate,rules,rule-types,
-                      errors-card,sandbox,ui,checks,release,ship,market,repo,test-model}、
-                      infra/{fs-walk,path-guard}
+lib/*-engine.js       DSH bundle scheme 引擎（scaffold / conform / adopt）
+lib/*.js              本包的 DSH 产品能力：规则处理器、市场校验、发布就绪 / 沙盒演练、sandbox / ui /
+                      test-model、bundle 检查等；通用机制从 SDK `common/*` import
 templates/bundle/     bundle 方案：recipe.json + 每个变体一个模板
 skills/               挂进本预设的 5 个 skill（new / sandbox / fix-error / npm / sdk）
 errors/               已知错误：卡片（六字段）+ 正文，一条一个文件

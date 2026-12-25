@@ -189,3 +189,25 @@
   规则引擎 / checks。
 - **验证**：SDK 测试 87 pass（新增 common 5 项 + boundary 公共层 2 项）；magpie 179 项全绿；plugin-creator 14 个
   `try-*` 全绿、`check-project` 18/18。
+
+## D-016 SDK 边界校正：creator 专属工具回到 creator，SDK 只留契约 + 公共能力
+
+- **背景**：D-015 抽出了 `common/*`，但仍把 DSH 专属的 `workflow/*`（DSH bundle scheme、DSH 规则处理器、
+  DSH 市场校验、DSH 发布就绪 / 沙盒演练、sandbox / test-model / ui）留在 SDK。这个仓库是**多个 creator 的集合**
+  （`creators/plugin-creator`、`creators/magpie-creator`），SDK 若继续承载某个生态的工具，就会变成
+  “plugin-creator 的 SDK”，而不是所有 creator 的 SDK。
+- **定案**：SDK 源码只保留 `contract/`、`core/`、`dsh/`、`testing.ts`、`report.ts` 与 `common/`。
+  - SDK 不再有 `src/workflow`、`src/infra`，`exports` 去掉 `./workflow/*`、`./infra/*`（保留 `./common`、
+    `./common/*`）；`build` 先清 `dist` 再编译，避免旧产物被发布。
+  - DSH 专属实现全部回到 `creators/plugin-creator/lib/`：`release.js`（DSH 就绪 + sandbox 演练）、`ship.js`、
+    `repo.js`（注入 `dsh-plugin`）、`market.js`、`checks.js`、`rules.js`、`rule-types.js`、`bundle-check.js`、
+    `errors-card.js`、`standard.js`、`sandbox.js`、`test-model.js`、`ui.js`；bundle scheme 引擎放在
+    `scaffold-engine.js` / `conform-engine.js` / `adopt-engine.js`，`scaffold.js` / `conform.js` / `adopt.js`
+    仍是注入产品资产路径的 wrapper。
+  - 通用能力仍从 SDK `common/*` import：npm 发布机制、仓库、隐私、规则引擎、模板引擎、fs / path guard。magpie
+    只依赖 SDK 根（Creator 契约）与 `common/privacy`、`common/repo`（注入 `magpie-plugin` topic）。
+- **门禁**：`test/boundary.test.mjs` 断言 SDK 不存在 `workflow/` / `infra/` 源目录、common 是叶子、common 源码
+  不含 `dsh` / `deepseek` / `magpie` 产品标记；bundle scheme 的必传参数测试移到 plugin-creator 的
+  `try-conform`（直接调用 `scaffold-engine` / `conform-engine`）。
+- **验证**：`pnpm run check`（SDK 83 + magpie 179）通过；plugin-creator 14 个 `try-*` 全绿、
+  `check-project` 18/18。

@@ -1,21 +1,21 @@
 /**
- * Thin wrapper: the bundle engine lives in the SDK. This supplies the DSH
- * bundle scheme's product assets (template directory + shipped preset source)
- * so existing tools and scripts keep their defaults.
+ * Product wrapper over the DSH bundle scheme engine. This supplies the bundle
+ * scheme's product assets (template directory + shipped preset source) so
+ * existing tools and scripts keep their defaults.
  */
 
-import * as sdk from '@morning-start/dsh-factory-sdk/workflow/scaffold'
+import * as engine from './scaffold-engine.js'
 import { PRESET_PATCH, TEMPLATE_DIR } from './bundle-assets.js'
 
 export const DEFAULT_TEMPLATE_DIR = TEMPLATE_DIR
 
 export async function bundleRecipe(directory = DEFAULT_TEMPLATE_DIR) {
-  return sdk.bundleRecipe(directory)
+  return engine.bundleRecipe(directory)
 }
 
 export async function scaffold(options) {
-  if (options === null || typeof options !== 'object') return sdk.scaffold(options)
-  return sdk.scaffold({
+  if (options === null || typeof options !== 'object') return engine.scaffold(options)
+  return engine.scaffold({
     presetSource: PRESET_PATCH,
     ...options,
     recipe: options.recipe === undefined ? TEMPLATE_DIR : options.recipe,

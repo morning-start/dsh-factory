@@ -21,7 +21,7 @@
  *   disagree, a market line that fails its own rules.
  */
 
-import { applyConformance, auditConformance, planConformance, workingTreeState } from './conform.js'
+import { applyConformance, auditConformance, planConformance, workingTreeState } from './conform-engine.js'
 
 export { workingTreeState }
 

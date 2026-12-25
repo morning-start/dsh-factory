@@ -96,12 +96,12 @@ dsh-sandbox doctor            # 索引 vs 磁盘：home 在不在、marker 归�
 |---|---|---|
 | `index.js` | 插件入口：读配置、拼 `host`、注册工具与 skill 提供者 | 源 |
 | `cordis.patch.yml` | bundle patch：把本包插进部署的组合配置 | 源 |
-| `lib/` | 全部是薄 wrapper / re-export shim：通用操作实现在 SDK 的 `common/*`（npm 发布、建仓库、隐私扫描、规则引擎、模板引擎、fs），DSH 专属逻辑在 SDK 的 `workflow/*`。`bundle-assets.js` 是本包的产品资产路径（模板目录、cordis.patch.yml、workflow 模板与 marker），scheme 的 wrapper 把它注入 SDK 的 `scaffold` / `conform` / `adopt`。改引擎去 `packages/sdk/src/` | 源在 SDK；本包只有 wrapper 与资产路径 |
-| `lib/rule-types.js` | 规则类型清单：检查器与卡片校验共用 | SDK `src/workflow/rule-types.js`（本包 shim） |
-| `lib/errors-card.js` | `errors/` 卡片的解析与完整性校验 | SDK `src/workflow/errors-card.js`（本包 shim） |
-| `lib/repo.js` | 建仓库 / 对齐仓库：本包默认公开 + `dsh-plugin` topic（机制在 common，topic 由本包注入）；exec 可注入所以能测 | SDK `src/workflow/repo.js`（本包 shim） |
-| `lib/standard.js` | **标准的唯一写法**：一个标准项目有哪些文件、声明哪些规则、`package.json` 要满足什么 | SDK `src/workflow/standard.js`（本包 shim） |
-| `lib/conform.js` | 规范化引擎：按标准审计一个已有项目，出计划（auto / decide / manual）并施加 auto 部分 | SDK `src/workflow/conform.js`（本包 wrapper 注入资产路径） |
+| `lib/` | 本包的 DSH 产品能力：DSH bundle scheme 引擎（`scaffold-engine` / `conform-engine` / `adopt-engine`）、DSH 规则处理器（`rules.js`）与规则词表、DSH 发布就绪/沙盒演练（`release.js`）、DSH 市场校验（`market.js`）、沙盒/UI/test-model 等；通用机制（npm 发布、仓库、隐私、规则引擎、模板引擎、fs）从 SDK `common/*` import。`bundle-assets.js` 是本包的产品资产路径（模板目录、cordis.patch.yml、workflow 模板与 marker），scheme 的 wrapper 把它注入引擎。**不要把这些 DSH 专属逻辑搬回 SDK**——SDK 只放 Creator 契约与跨类公共能力 | 本包是源；SDK 提供 common 与契约 |
+| `lib/rule-types.js` | DSH 规则类型清单：检查器与卡片校验共用 | 本包源 |
+| `lib/errors-card.js` | `errors/` 卡片的解析与完整性校验 | 本包源 |
+| `lib/repo.js` | 建仓库 / 对齐仓库：本包默认公开 + `dsh-plugin` topic（机制在 SDK `common/repo`，topic 由本包注入）；exec 可注入所以能测 | 本包 wrapper（注入产品 topic） |
+| `lib/standard.js` | **标准的唯一写法**：一个标准项目有哪些文件、声明哪些规则、`package.json` 要满足什么 | 本包源 |
+| `lib/conform.js` | 规范化 wrapper：把产品资产注入本包 `conform-engine.js`；按标准审计已有项目、出计划（auto / decide / manual）并施加 auto 部分 | 本包引擎 + wrapper |
 | `tools/index.js` | 工具定义与注册（8 个：`dsh_plugin_*` 6 + `dsh_project_check` + `dsh_repo`） | 源 |
 | `skills/` | 5 个 skill：`dsh-plugin-new`、`dsh-plugin-sandbox`、`dsh-plugin-fix-error`、`dsh-plugin-npm`、`dsh-plugin-sdk` | 源 |
 | `templates/bundle/` | 生成插件包的模板 + `recipe.json` 方案 | 源 |

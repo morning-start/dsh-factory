@@ -1,6 +1,12 @@
 /**
- * Thin compatibility wrapper: the implementation now lives in the SDK
- * (`@morning-start/dsh-factory-sdk/workflow/ship`). Kept so the creator's
- * tools and scripts keep their existing import path.
+ * DSH-side ship pipeline: the common mechanism with DSH readiness as the
+ * default first step. Callers may still inject any readiness/packer/publisher
+ * function; the order and result shape are the common ones.
  */
-export * from '@morning-start/dsh-factory-sdk/workflow/ship'
+
+import { shipRelease as shipCommon } from '@morning-start/dsh-factory-sdk/common/ship'
+import { inspectRelease } from './release.js'
+
+export function shipRelease(directory, options = {}) {
+  return shipCommon(directory, { readiness: () => inspectRelease(directory), ...options })
+}

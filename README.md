@@ -32,7 +32,8 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
   `cordis.patch.yml` (the Host row + the two preset declarations `dsh creator` and `magpie creator`),
   `creators/plugin-creator` and `creators/magpie-creator` (tools, skills, templates, lib, tests, docs).
 - `packages/sdk` — `@morning-start/dsh-factory-sdk`: one package with a hosted
-  half, a class-agnostic common capability layer, and a DSH workflow half.
+  half and a class-agnostic common capability layer. It contains no
+  creator-specific tooling.
   - Hosted half: `./contract` (manifest and CreatorContext types,
     `validateManifest`, resource-key rules), `./core` (`ResourceQueue`,
     `CreatorRegistry`, `createCreatorContext`), `defineCreatorPlugin`
@@ -45,18 +46,15 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
     bump, pack/publish/verify, GitHub Release), `ship`, `repo` (topic injected
     by the caller), `market` (entry mechanics), `privacy`, `checks`, `rules`
     (generic engine + `handlers`), `rule-types`, `generate`, `git` and
-    `infra/*` (`fs-walk`, `path-guard`). It imports only Node built-ins and its
+    `infra/*` (`common/infra/fs-walk`, `common/infra/path-guard`). It imports only Node built-ins and its
     own files; no class contract, host or product default.
-  - DSH workflow half: `./workflow/*` — DSH wrappers over common (`release`,
-    `ship`, `repo`, `market`, `checks`, `rules`), the DSH bundle scheme
-    (`bundle-check`, `errors-card`, `generate`, `scaffold`, `standard`,
-    `conform`, `adopt`), `sandbox`, `test-model`, `ui`, plus `./report` and
-    compatibility `./infra/*`. It never touches `contract` / `core` / `dsh`,
-    Cordis or DSH runtime. A boundary test (`test/boundary.test.mjs`) guards
-    both import directions and the absence of product defaults in common. The
-    bundle scheme's product assets (templates, shipped preset patch, workflow
-    template + marker) are named in `creators/plugin-creator/lib/bundle-assets.js`;
-    the creator's `lib/*.js` are thin wrappers that inject those paths.
+  - `./report`, `./testing` — generic report shapes and Creator conformance helpers.
+  - The DSH plugin-creation tooling (bundle scheme, DSH rule handlers, sandbox
+    lifecycle, DSH market schema — formerly the SDK `workflow/` half) lives in
+    `creators/plugin-creator/lib/` as that creator's own product code; magpie
+    imports `common/privacy` and `common/repo` directly. A boundary test
+    (`test/boundary.test.mjs`) guards that the SDK has no creator-specific
+    `workflow/` layer and that `common/*` has no product defaults.
 - `docs/design/` — the basic design: [overview](docs/design/README.md),
   [contract](docs/design/01-contract.md),
   [queue and lifecycle](docs/design/02-orchestration.md),
@@ -64,7 +62,7 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
   [pilot](docs/design/04-pilot-plugin-creator.md),
   [magpie toolkit](docs/design/05-migrate-magpie-creator.md).
 
-Checks: `pnpm run check` (build + `node --test`: SDK 80 + Magpie 179), `dsh_plugin_check` and `dsh_project_check`.
+Checks: `pnpm run check` (build + `node --test`: SDK 83 + Magpie 179), `dsh_plugin_check` and `dsh_project_check`.
 The toolkit subfolders keep their own suites: `creators/plugin-creator` (`scripts/check-project.mjs`,
 `scripts/try-tool.mjs`) and `creators/magpie-creator` (`scripts/check-project.mjs`).
 

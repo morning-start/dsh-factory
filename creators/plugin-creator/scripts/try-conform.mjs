@@ -21,6 +21,8 @@ import { fileURLToPath } from 'node:url'
 import { runProjectChecks } from '../lib/checks.js'
 import { applyConformance, auditConformance, mergeChecks, planConformance, setStandardField } from '../lib/conform.js'
 import { scaffold } from '../lib/scaffold.js'
+import * as scaffoldEngine from '../lib/scaffold-engine.js'
+import { renderWorkflow as renderEngineWorkflow } from '../lib/conform-engine.js'
 import { STANDARD_VERSION, standardFiles, standardRules } from '../lib/standard.js'
 
 const repo = fileURLToPath(new URL('..', import.meta.url))
@@ -338,6 +340,29 @@ try {
   check('an existing standard number is replaced, not duplicated',
     setStandardField('{"standard": 1, "rules": []}', 2) === '{"standard": 2, "rules": []}',
     setStandardField('{"standard": 1, "rules": []}', 2))
+
+  console.log('\nthe scheme engines take their inputs, the product wrapper supplies defaults')
+  let recipeError = ''
+  try {
+    await scaffoldEngine.bundleRecipe(undefined)
+  } catch (error) {
+    recipeError = error.message
+  }
+  check('bundleRecipe requires a recipe directory', /a recipe directory is required/.test(recipeError), recipeError)
+  let optionError = ''
+  try {
+    await scaffoldEngine.scaffold({ dest: 'x' })
+  } catch (error) {
+    optionError = error.message
+  }
+  check('scaffold requires options.recipe', /options\.recipe \(the bundle recipe directory\) is required/.test(optionError), optionError)
+  let workflowError = ''
+  try {
+    renderEngineWorkflow()
+  } catch (error) {
+    workflowError = error.message
+  }
+  check('renderWorkflow requires a template path', /a template path is required/.test(workflowError), workflowError)
 
   // --- this repository -----------------------------------------------------
   console.log('\nthis repository')

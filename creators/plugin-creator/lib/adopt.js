@@ -1,10 +1,10 @@
 /**
- * Thin wrapper: the adoption vocabulary lives in the SDK. This supplies the DSH
- * bundle scheme's product assets so existing tools and scripts keep their
+ * Product wrapper over the DSH bundle scheme adoption vocabulary. This supplies
+ * the bundle scheme's product assets so existing tools and scripts keep their
  * defaults.
  */
 
-import * as sdk from '@morning-start/dsh-factory-sdk/workflow/adopt'
+import * as engine from './adopt-engine.js'
 import { PRESET_PATCH, TEMPLATE_DIR, WORKFLOW_MARKER, WORKFLOW_TEMPLATE } from './bundle-assets.js'
 
 const assets = {
@@ -14,20 +14,20 @@ const assets = {
   workflowMarker: WORKFLOW_MARKER,
 }
 
-export { workingTreeState } from '@morning-start/dsh-factory-sdk/workflow/adopt'
+export { workingTreeState } from './adopt-engine.js'
 
 export async function auditProject(directory, options = {}) {
-  return sdk.auditProject(directory, { ...assets, ...options })
+  return engine.auditProject(directory, { ...assets, ...options })
 }
 
 export async function planAdoption(directory, audit, options = {}) {
-  return sdk.planAdoption(directory, audit, { ...assets, ...options })
+  return engine.planAdoption(directory, audit, { ...assets, ...options })
 }
 
 export async function applyAdoption(directory, plan, options = {}) {
-  return sdk.applyAdoption(directory, plan, { ...assets, ...options })
+  return engine.applyAdoption(directory, plan, { ...assets, ...options })
 }
 
 export async function adopt(directory, options = {}) {
-  return sdk.adopt(directory, { ...assets, ...options })
+  return engine.adopt(directory, { ...assets, ...options })
 }
