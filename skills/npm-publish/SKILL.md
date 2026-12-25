@@ -185,7 +185,9 @@ git push origin HEAD
 git push origin vX.Y.Z
 ```
 
-如果仓库有多个锁步发布的 package（例如根包和 SDK），先把每个要发布的 `package.json` 都改到同一个 `X.Y.Z`，一起提交后再打 tag；`version` 脚本一次只改一个目录，多包时对每个目录运行一次。
+如果仓库有多个 package（例如根包和 SDK），每个包的版本在自己的 `package.json` 里维护，不要求一致；改哪个包就 bump 哪个目录，改完一起提交后再按各包的 tag 约定打 tag。`version` 脚本一次只改一个目录，多包时对每个要改的目录分别运行。
+
+如果仓库给多个包约定了不同的 tag 前缀（例如插件用 `vX.Y.Z`、SDK 用 `sdk-vX.Y.Z`），按仓库约定分别打 tag，并让每个 tag 只触发对应包的发布 job；不要用根包的 tag 去发 SDK，也不要用 SDK tag 去发根包。
 
 之后交给 CI：tag 触发 release workflow，校验 tag 与 `package.json` 版本一致，用 OIDC 发布（Trusted Publisher 对应的 `release.yml`）。**不要在本地 npm publish 新版本**；本地发布只属于发初版，而且没有 provenance。
 

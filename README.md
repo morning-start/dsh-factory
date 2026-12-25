@@ -143,13 +143,22 @@ there.
 
 The flow is fixed, and the workflow that implements it ships in this project:
 
-1. **Move the version** in `package.json` — with `@morning-start/dsh-plugin-creator` installed,
+This repository has two independently versioned packages, and `.github/workflows/release.yml` publishes them from two jobs:
+
+| Package | Version file | Tag | Job |
+|---|---|---|---|
+| `@morning-start/dsh-factory-sdk` | `packages/sdk/package.json` | `sdk-v<sdk version>` | `publish-sdk` |
+| `@morning-start/dsh-factory` | `package.json` | `v<plugin version>` | `release` |
+
+1. **Move the version** in the package being released. For the root package, with `@morning-start/dsh-plugin-creator` installed,
    `dsh_plugin_release { action: 'version', path: '<this directory>', part: 'patch' }`
-   bumps it and prints the rest, so the JSON shape stays npm's.
-2. **Tag it**: `git tag v<version>`.
-3. **Push**: `git push origin HEAD && git push origin v<version>`.
-4. **CI publishes**: `.github/workflows/release.yml` checks the tag against
-   `package.json`, packs, publishes to npm, and creates the GitHub Release.
+   bumps it and prints the rest, so the JSON shape stays npm's. For the SDK, bump `packages/sdk/package.json` (for example `node skills/npm-publish/scripts/npm-publish.mjs version packages/sdk patch`).
+2. **Commit** the version change.
+3. **Tag it**: `git tag v<plugin version>` for the root package, or `git tag sdk-v<sdk version>` for the SDK.
+4. **Push**: `git push origin HEAD && git push origin <tag>`.
+5. **CI publishes**: the tag selects one job; the version check, pack/publish and (for the plugin tag) GitHub Release run from `release.yml`.
+
+If both versions change, publish the SDK first (`sdk-v*`), wait for it to appear on npm, then publish the plugin (`v*`). The plugin's `workspace:^` SDK dependency is rewritten to the current SDK version when the plugin is packed.
 
 Nothing is published from your machine, so there is no `npm publish` to
 misremember and no local build to reproduce.
