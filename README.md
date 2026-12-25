@@ -44,7 +44,9 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
     `index.js`), and `./testing` (`createMockContext`, `validateManifest`,
     `checkCreatorConformance`, `checkCreatorPackage`).
   - Common capability layer: `./common/*` — `release` (npm readiness, version
-    bump, pack/publish/verify, GitHub Release), `ship`, `repo` (topic injected
+    bump, pack/publish/verify, GitHub Release), `npm-account` (npm web login,
+    npmrc token, web-2FA challenge, Trusted Publisher create/list/revoke),
+    `ship`, `repo` (topic injected
     by the caller), `market` (entry mechanics), `privacy`, `checks`, `rules`
     (generic engine + `handlers`), `rule-types`, `generate`, `git` and
     `infra/*` (`common/infra/fs-walk`, `common/infra/path-guard`). It imports only Node built-ins and its
@@ -63,7 +65,7 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
   [pilot](docs/design/04-pilot-plugin-creator.md),
   [magpie toolkit](docs/design/05-migrate-magpie-creator.md).
 
-Checks: `pnpm run check` (build + `node --test`: SDK 83 + Magpie 179 + npm-publish 5), `dsh_plugin_check` and `dsh_project_check`.
+Checks: `pnpm run check` (build + `node --test`: SDK 89 + Magpie 179 + npm-publish 5), `dsh_plugin_check` and `dsh_project_check`.
 The toolkit subfolders keep their own suites: `creators/plugin-creator` (`scripts/check-project.mjs`,
 `scripts/try-tool.mjs`) and `creators/magpie-creator` (`scripts/check-project.mjs`).
 

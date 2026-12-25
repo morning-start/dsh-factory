@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 
 import {
-  buildTrustArgs,
   classifyRegistryState,
   encodePackageName,
   fetchRegistryState,
@@ -65,19 +64,24 @@ test('fetchRegistryState reads root and version documents from a registry-shaped
   }
 })
 
-test('buildTrustArgs pins the public registry and keeps --file to a filename', () => {
-  const plan = buildTrustArgs({
-    mode: 'plan',
-    name: '@scope/pkg',
-    file: 'release.yml',
-    repo: 'owner/repo',
-  })
-  assert.deepEqual(plan, [
-    'trust', 'github', '@scope/pkg', '--file', 'release.yml', '--allow-publish',
-    '--repo', 'owner/repo', '--dry-run', '--registry', 'https://registry.npmjs.org',
-  ])
-  assert.throws(() => buildTrustArgs({ mode: 'configure', name: '@scope/pkg' }), /workflow filename/)
-  assert.throws(() => buildTrustArgs({ mode: 'revoke', name: '@scope/pkg' }), /--id/)
+test('the CLI trust plan prints the GitHub trust body without touching the network', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'npm-publish-trust-plan-'))
+  try {
+    writeFileSync(join(dir, 'package.json'), `${JSON.stringify({
+      name: '@scope/pkg',
+      version: '1.0.0',
+      repository: { url: 'https://github.com/acme/widget.git' },
+      description: 'a tiny fixture package for the npm-publish trust plan test',
+      exports: { '.': './index.js' },
+    }, null, 2)}\n`)
+    const run = spawnSync(process.execPath, [script, 'trust', 'plan', dir, '--file', 'release.yml'], { encoding: 'utf8' })
+    assert.equal(run.status, 0, run.stderr)
+    assert.match(run.stdout, /trust-plan: @scope\/pkg/)
+    assert.match(run.stdout, /"repository": "acme\/widget"/)
+    assert.match(run.stdout, /"createPackage"/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('the CLI check subcommand reports readiness for a minimal publishable package', () => {

@@ -2,15 +2,25 @@
 /**
  * npm registry-side helper for the public `npm-publish` skill.
  *
- * The release mechanics live in `@morning-start/dsh-factory-sdk/common/*`; this
- * file only adds the agent-facing CLI: registry state, generic readiness,
- * first-publish bootstrap, and a thin `npm trust` wrapper with the registry
- * pinned. 2FA remains a human operation (see SKILL.md §4).
+ * The release mechanics and the npm account flows live in
+ * `@morning-start/dsh-factory-sdk/common/*`; this file only adds the
+ * agent-facing CLI: web login, registry state, generic readiness, first-publish
+ * bootstrap and trusted-publisher management. The human still opens the
+ * authorization URL; the script owns the registry requests and polling.
  */
-import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  buildGithubTrustBody,
+  configureNpmTrust,
+  encodePackageName,
+  githubRepositoryFromManifest,
+  listNpmTrust,
+  npmLogin,
+  readNpmToken,
+  revokeNpmTrust,
+} from '@morning-start/dsh-factory-sdk/common/npm-account'
 import {
   bumpVersion,
   inspectRelease,
@@ -19,8 +29,10 @@ import {
   verifyPublished,
 } from '@morning-start/dsh-factory-sdk/common/release'
 
+export { encodePackageName }
+
 const DEFAULT_REGISTRY = 'https://registry.npmjs.org'
-const BOOLEAN_FLAGS = new Set(['yes', 'dry-run', 'help'])
+const BOOLEAN_FLAGS = new Set(['yes', 'dry-run', 'help', 'no-save', 'stage-only', 'allow-stage-publish'])
 
 export function parseArgs(argv) {
   const positional = []
@@ -56,14 +68,6 @@ export function parseArgs(argv) {
     }
   }
   return { positional, flags }
-}
-
-/** npm's npa escapedName: keep `@`, encode the scope separator as `%2f`. */
-export function encodePackageName(name) {
-  if (name.startsWith('@')) {
-    return `@${encodeURIComponent(name.slice(1)).replace(/%2F/gi, '%2f')}`
-  }
-  return encodeURIComponent(name)
 }
 
 export function classifyRegistryState({ rootStatus, versionStatus, version }) {
@@ -180,16 +184,45 @@ async function cmdPack(positional, flags) {
   return 0
 }
 
+function printAuthUrl(url) {
+  console.log(`auth-url: ${url}`)
+  console.log('waiting for browser authorization... (run this command in a background job from an agent so the URL can be read while it waits)')
+}
+
+async function cmdLogin(positional, flags) {
+  const registry = typeof flags.registry === 'string' ? flags.registry : DEFAULT_REGISTRY
+  const result = await npmLogin({
+    registry,
+    onAuthUrl: printAuthUrl,
+    save: flags['no-save'] !== true,
+    npmrcPath: typeof flags.npmrc === 'string' ? flags.npmrc : undefined,
+    pollIntervalMs: 3_000,
+    timeoutMs: 300_000,
+  })
+  console.log(`logged-in: ${result.savedTo ? `token saved to ${result.savedTo}` : 'token not saved (--no-save)'}`)
+  return 0
+}
+
 async function cmdFirstPublish(positional, flags) {
   const directory = positional[1]
   if (!directory) throw new Error('usage: first-publish <directory> --yes [--dry-run] [--tag <tag>] [--otp <code>]')
+  const registry = typeof flags.registry === 'string' ? flags.registry : DEFAULT_REGISTRY
+  const dryRun = flags['dry-run'] === true
+  if (!dryRun && readNpmToken({ registry }) === undefined) {
+    throw new Error('no npm token found; run "login" first or set NODE_AUTH_TOKEN')
+  }
+  const preload = fileURLToPath(new URL('./npm-tty.cjs', import.meta.url)).replace(/\\/g, '/')
   const result = publishRelease(resolve(directory), {
     confirmed: flags.yes === true,
-    dryRun: flags['dry-run'] === true,
+    dryRun,
     tag: typeof flags.tag === 'string' ? flags.tag : 'latest',
     access: typeof flags.access === 'string' ? flags.access : 'public',
     otp: typeof flags.otp === 'string' ? flags.otp : undefined,
+    registry,
     provenance: false,
+    interactive: !dryRun,
+    nodeOptions: dryRun ? undefined : `--require "${preload}"`,
+    env: dryRun ? undefined : { npm_config_browser: 'false', npm_config_registry: registry },
   })
   if (result.output) console.log(result.output)
   console.log(`ok: ${result.ok} (${result.dryRun ? 'dry run' : 'published'})`)
@@ -224,34 +257,30 @@ async function cmdVerify(positional, flags) {
   return result.ok ? 0 : 1
 }
 
-function shellQuote(value) {
-  return /^[A-Za-z0-9_./:@%+=,-]+$/.test(value) ? value : `"${String(value).replace(/"/g, '\\"')}"`
+function flagTrue(flags, key) {
+  return flags[key] === true || flags[key] === 'true'
 }
 
-export function buildTrustArgs({ mode, name, file, repo, id, registry = DEFAULT_REGISTRY }) {
-  const args = ['trust']
-  if (mode === 'plan' || mode === 'configure') {
-    if (!name) throw new Error('trust needs a package name')
-    if (!file) throw new Error('trust needs the workflow filename (for example release.yml)')
-    args.push('github', name, '--file', file, '--allow-publish')
-    if (repo) args.push('--repo', repo)
-    if (mode === 'plan') args.push('--dry-run')
-  } else if (mode === 'list') {
-    if (!name) throw new Error('trust list needs a package name')
-    args.push('list', name)
-  } else if (mode === 'revoke') {
-    if (!name) throw new Error('trust revoke needs a package name')
-    if (!id) throw new Error('trust revoke needs --id=<id> from npm trust list')
-    args.push('revoke', name, `--id=${id}`)
-  } else {
-    throw new Error(`unknown trust mode: ${mode}`)
+function trustPlanOptions(directory, flags) {
+  const manifest = JSON.parse(readFileSync(join(resolve(directory), 'package.json'), 'utf8'))
+  const repository = typeof flags.repo === 'string'
+    ? flags.repo
+    : githubRepositoryFromManifest(manifest)
+  if (repository === undefined) {
+    throw new Error('repository is not in package.json; pass --repo owner/repo')
   }
-  args.push('--registry', registry)
-  return args
-}
-
-function packageName(directory) {
-  return JSON.parse(readFileSync(join(resolve(directory), 'package.json'), 'utf8')).name
+  const workflow = typeof flags.file === 'string' ? flags.file : undefined
+  if (workflow === undefined) throw new Error('trust needs --file <workflow.yml>')
+  const stageOnly = flagTrue(flags, 'stage-only')
+  const allowStagePublish = stageOnly || flagTrue(flags, 'allow-stage-publish')
+  return {
+    packageName: manifest.name,
+    repository,
+    workflow,
+    environment: typeof flags.environment === 'string' ? flags.environment : undefined,
+    allowPublish: !stageOnly,
+    allowStagePublish,
+  }
 }
 
 async function cmdTrust(positional, flags) {
@@ -259,61 +288,71 @@ async function cmdTrust(positional, flags) {
   const target = positional[2]
   if (!mode || !target) throw new Error('usage: trust <plan|apply|list|revoke> <directory|name> ...')
   const registry = typeof flags.registry === 'string' ? flags.registry : DEFAULT_REGISTRY
-  let name
-  let cwd
-  if (mode === 'plan' || mode === 'apply') {
-    cwd = resolve(target)
-    name = packageName(cwd)
-  } else {
-    name = target
-  }
-  const args = buildTrustArgs({
-    mode: mode === 'apply' ? 'configure' : mode,
-    name,
-    file: typeof flags.file === 'string' ? flags.file : undefined,
-    repo: typeof flags.repo === 'string' ? flags.repo : undefined,
-    id: typeof flags.id === 'string' ? flags.id : undefined,
+  const auth = {
     registry,
-  })
-  const command = ['npm', ...args].map(shellQuote).join(' ')
-  if (mode === 'plan') {
-    const result = spawnSync(command, {
-      cwd,
-      encoding: 'utf8',
-      shell: true,
-      windowsHide: true,
-      maxBuffer: 8 * 1024 * 1024,
+    onAuthUrl: printAuthUrl,
+    pollIntervalMs: 3_000,
+    timeoutMs: 300_000,
+  }
+
+  if (mode === 'plan' || mode === 'apply') {
+    const options = trustPlanOptions(target, flags)
+    const body = buildGithubTrustBody(options)
+    if (mode === 'plan') {
+      console.log(`trust-plan: ${options.packageName}`)
+      console.log(JSON.stringify(body, null, 2))
+      return 0
+    }
+    const token = readNpmToken({ registry })
+    if (token === undefined) throw new Error('no npm token found; run "login" first or set NODE_AUTH_TOKEN')
+    const result = await configureNpmTrust({
+      ...options,
+      ...auth,
+      token,
+      otp: typeof flags.otp === 'string' ? flags.otp : undefined,
     })
-    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim()
-    if (output) console.log(output)
-    return result.status ?? 1
+    console.log(`trust-configured: ${options.packageName}`)
+    console.log(JSON.stringify(result, null, 2))
+    return 0
   }
-  if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    console.error('note: npm trust needs an interactive terminal for 2FA; non-TTY gets EOTP. See SKILL.md §4 for the manual registry flow.')
+
+  if (mode === 'list' || mode === 'revoke') {
+    const token = readNpmToken({ registry })
+    if (token === undefined) throw new Error('no npm token found; run "login" first or set NODE_AUTH_TOKEN')
+    if (mode === 'list') {
+      const result = await listNpmTrust({ packageName: target, ...auth, token })
+      console.log(JSON.stringify(result, null, 2))
+      return 0
+    }
+    const id = typeof flags.id === 'string' ? flags.id : undefined
+    if (id === undefined) throw new Error('trust revoke needs --id=<id> from trust list')
+    const result = await revokeNpmTrust({ packageName: target, id, ...auth, token })
+    console.log(`trust-revoked: ${target} (${id})`)
+    if (result !== undefined) console.log(JSON.stringify(result, null, 2))
+    return 0
   }
-  const result = spawnSync(command, {
-    cwd,
-    stdio: 'inherit',
-    shell: true,
-  })
-  return result.status ?? 1
+
+  throw new Error(`unknown trust mode: ${mode}`)
 }
 
 function usage() {
   console.log(`npm-publish skill helper
 
+  node scripts/npm-publish.mjs login [--no-save] [--npmrc <path>]
   node scripts/npm-publish.mjs state <name> [version]
   node scripts/npm-publish.mjs check <directory> [--require <file>]...
   node scripts/npm-publish.mjs version <directory> [patch|minor|major|x.y.z]
   node scripts/npm-publish.mjs pack <directory> [--out <directory>]
   node scripts/npm-publish.mjs first-publish <directory> --yes [--dry-run] [--tag <tag>] [--otp <code>]
   node scripts/npm-publish.mjs verify <name> <version> [--tag latest] [--attempts 20] [--interval-ms 15000]
-  node scripts/npm-publish.mjs trust plan <directory> --file <workflow.yml> [--repo owner/repo]
-  node scripts/npm-publish.mjs trust apply <directory> --file <workflow.yml> [--repo owner/repo]
+  node scripts/npm-publish.mjs trust plan <directory> --file <workflow.yml> [--repo owner/repo] [--allow-stage-publish] [--stage-only]
+  node scripts/npm-publish.mjs trust apply <directory> --file <workflow.yml> [--repo owner/repo] [--allow-stage-publish] [--stage-only]
   node scripts/npm-publish.mjs trust list <name>
   node scripts/npm-publish.mjs trust revoke <name> --id=<id>
 
-All subcommands accept --registry <url> (default ${DEFAULT_REGISTRY}).`)
+All subcommands accept --registry <url> (default ${DEFAULT_REGISTRY}).
+Long-running login / first-publish / trust commands may print auth-url: and keep polling;
+run them as background jobs when a human needs to open the URL.`)
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -325,6 +364,8 @@ export async function main(argv = process.argv.slice(2)) {
   }
   try {
     switch (command) {
+      case 'login':
+        return await cmdLogin(positional, flags)
       case 'state':
         return await cmdState(positional, flags)
       case 'check':
