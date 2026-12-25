@@ -18,13 +18,14 @@
     "index.js",
     "cordis.patch.yml",
     "creators",
+    "skills",
     "locale/*.json",
     "icon.svg",
     "README.md"
   ],
   "scripts": {
     "build": "pnpm --filter \"./packages/*\" run build",
-    "test": "pnpm --filter \"./packages/*\" run test && node --test \"creators/magpie-creator/test/*.test.mjs\"",
+    "test": "pnpm --filter \"./packages/*\" run test && node --test \"creators/magpie-creator/test/*.test.mjs\" \"skills/npm-publish/test/*.test.mjs\"",
     "check": "pnpm run build && pnpm run test"
   },
   "dependencies": {

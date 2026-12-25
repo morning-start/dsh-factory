@@ -31,6 +31,12 @@
       "equals": "./cordis.patch.yml"
     },
     {
+      "id": "skills:npm-publish",
+      "type": "frontmatter-name",
+      "path": "skills/npm-publish/SKILL.md",
+      "equals": "npm-publish"
+    },
+    {
       "id": "tools:module-shape",
       "type": "module-shape",
       "entry": "tools/index.js",
