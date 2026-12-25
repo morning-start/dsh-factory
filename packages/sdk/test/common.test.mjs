@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { inspectRelease, parseVersion, satisfies } from '../dist/common/release.js'
+import { inspectRelease, parseVersion, publishRelease, satisfies } from '../dist/common/release.js'
 import { handleRepo } from '../dist/common/repo.js'
 import { entrySlug, renderEntry } from '../dist/common/market.js'
 import { runRules } from '../dist/common/rules.js'
@@ -41,6 +41,25 @@ test('common release: generic semver, readiness and injectable extra checks', as
   assert.equal(report.ok, true, JSON.stringify(report.checks.filter(item => item.status !== 'pass')))
   assert.equal(extra, 1)
   assert.ok(report.checks.some(check => check.id === 'product:extra'))
+})
+
+test('common release: publish flags carry registry, access and the provenance override', () => {
+  const dir = fresh()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@scope/example', version: '1.0.0' }))
+  const stub = join(dir, 'stub.mjs')
+  writeFileSync(stub, 'console.log(process.argv.slice(2).join(" "))\n')
+  const result = publishRelease(dir, {
+    publisher: { kind: 'npm', command: `node "${stub}"` },
+    confirmed: true,
+    access: 'public',
+    registry: 'https://registry.npmjs.org',
+    provenance: false,
+  })
+  assert.equal(result.ok, true)
+  assert.match(result.output, /--tag latest/)
+  assert.match(result.output, /--access public/)
+  assert.match(result.output, /--registry https:\/\/registry\.npmjs\.org/)
+  assert.match(result.output, /--provenance=false/)
 })
 
 test('common repo: the product topic must be injected, never defaulted', () => {

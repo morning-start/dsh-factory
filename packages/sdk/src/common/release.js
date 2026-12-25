@@ -412,18 +412,26 @@ export function publishRelease(directory, options = {}) {
   if (dryRun) flags.push('--dry-run')
   if (typeof options.access === 'string') flags.push('--access', options.access)
   if (typeof options.otp === 'string') flags.push('--otp', options.otp)
+  if (typeof options.registry === 'string') flags.push('--registry', options.registry)
   // pnpm only exposes the positive --provenance flag (its default is off), so
   // the local bootstrap switch is an npm-only flag.
   if (options.provenance === false && publisher.kind === 'npm') flags.push('--provenance=false')
 
+  const interactive = options.interactive === true
+  const env = { ...process.env, ...(options.env ?? {}) }
+  if (typeof options.nodeOptions === 'string' && options.nodeOptions.length > 0) {
+    env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ''} ${options.nodeOptions}`.trim()
+  }
   const run = spawnSync(`${publisher.command} ${flags.join(' ')}`, {
     cwd: directory,
-    encoding: 'utf8',
+    ...(interactive
+      ? { stdio: 'inherit' }
+      : { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }),
     shell: true,
     windowsHide: true,
-    maxBuffer: 32 * 1024 * 1024,
+    env,
   })
-  let output = `${run.stdout ?? ''}${run.stderr ?? ''}`.trim()
+  let output = interactive ? '' : `${run.stdout ?? ''}${run.stderr ?? ''}`.trim()
   let status = run.status
 
   // Two releases pushed in the same minute race on the `latest` dist-tag: the
@@ -432,7 +440,7 @@ export function publishRelease(directory, options = {}) {
   // over the previously published versions". Both are recoverable without a new
   // version: point `dist-tag latest` at this exact version and move on.
   const alreadyPublished = /cannot publish over the previously published versions/i.test(output)
-  const tagRepair = (alreadyPublished || (options.repairTag === true && status === 0))
+  const tagRepair = !interactive && (alreadyPublished || (options.repairTag === true && status === 0))
   if (tagRepair && !dryRun) {
     const tagCommand = publisher.kind === 'pnpm'
       ? `"${process.execPath}" "${publisher.pnpm}" dist-tag add ${manifest.name}@${manifest.version} ${tag}`
@@ -456,6 +464,7 @@ export function publishRelease(directory, options = {}) {
     version: manifest.version,
     tag,
     dryRun,
+    interactive,
     repairTag: tagRepair,
     output,
     status,
