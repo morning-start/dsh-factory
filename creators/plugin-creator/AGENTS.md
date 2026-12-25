@@ -103,7 +103,7 @@ dsh-sandbox doctor            # 索引 vs 磁盘：home 在不在、marker 归�
 | `lib/standard.js` | **标准的唯一写法**：一个标准项目有哪些文件、声明哪些规则、`package.json` 要满足什么 | 本包源 |
 | `lib/conform.js` | 规范化 wrapper：把产品资产注入本包 `conform-engine.js`；按标准审计已有项目、出计划（auto / decide / manual）并施加 auto 部分 | 本包引擎 + wrapper |
 | `tools/index.js` | 工具定义与注册（8 个：`dsh_plugin_*` 6 + `dsh_project_check` + `dsh_repo`） | 源 |
-| `skills/` | 5 个 skill：`dsh-plugin-new`、`dsh-plugin-sandbox`、`dsh-plugin-fix-error`、`dsh-plugin-npm`、`dsh-plugin-sdk` | 源 |
+| `skills/` | 4 个自带 skill：`dsh-plugin-new`、`dsh-plugin-sandbox`、`dsh-plugin-fix-error`、`dsh-plugin-sdk`；npm 账号侧由根 bundle 的公共 `npm-publish` skill 提供 | 源 |
 | `templates/bundle/` | 生成插件包的模板 + `recipe.json` 方案 | 源 |
 | `docs/contracts/tools.json` | 工具契约的**生成物** | `scripts/gen-tools-contract.mjs` |
 | `templates/bundle/github-release.yml.tpl` | CI 工作流的**生成物** | `.github/workflows/release.yml` |

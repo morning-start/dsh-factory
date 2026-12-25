@@ -76,7 +76,7 @@ Magpie 模式会：
 | `magpie-plugin-sandbox` | 在沙箱里测，不碰用户的 magpie |
 | `magpie-plugin-debug` | 装不上 / 不生效 / 登录失败 / 页白屏 |
 | `magpie-plugin-release` | 发版、`magpie://` 链接、registry.json、GitHub 标签 |
-| `magpie-plugin-npm` | npm 账号侧：Trusted Publisher、token 与 OIDC、dist-tag、deprecate、404/403/ENEEDAUTH 反查 |
+| `npm-publish`（根 bundle 提供的公共 skill） | npm 账号侧：Trusted Publisher、token 与 OIDC、dist-tag、deprecate、404/403/ENEEDAUTH 反查 |
 
 ## 模板
 
@@ -137,7 +137,7 @@ node scripts/release.mjs pack . --out ./tmp # 打出 tarball，列出真正进�
 index.js              7 个工具，唯一入口；只挂进 magpie 预设，没有 Host 行
 cordis.patch.yml      bundle patch：只有 magpie 预设一行
 lib/                  magpie 定位、包检查、加载检查、脚手架、沙箱、registry、doctor
-skills/               9 个 skill，只在这个包的 provider 下可见
+skills/               8 个自带 skill；公共 npm-publish 由根 bundle 提供并挂进本预设（共 9 个）
 templates/            7 种插件的模板
 scripts/              命令行入口，和工具共用 lib/
 test/                 167 个测试

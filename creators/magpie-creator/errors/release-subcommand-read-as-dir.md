@@ -6,7 +6,7 @@ cause: release.mjs 取第一个非 -- 开头的参数当包目录，所以 versi
 matches:
   - "ENOENT: no such file or directory, open"
   - "release.mjs version"
-location: scripts/release.mjs 的参数解析；调用方是 AGENTS.md 与 magpie-plugin-npm 技能
+location: scripts/release.mjs 的参数解析；调用方是 AGENTS.md 与公共 npm-publish 技能
 consequence: 文档里写着的发版第一步直接失败；若有人以为「报错是因为没装依赖」，会绕开这一步手工改版本号
 fix: release.mjs 识别 version / pack 子命令；文档与技能改成真实存在的用法
 since: 0.5.0
@@ -19,7 +19,7 @@ check: none
 
 ## 什么时候会踩
 
-按 `magpie-plugin-npm` 技能或 `AGENTS.md` 的发版步骤敲：
+按公共 `npm-publish` 技能或 `AGENTS.md` 的发版步骤敲：
 
 ```sh
 node scripts/release.mjs version . patch
@@ -40,7 +40,7 @@ Error: ENOENT: no such file or directory, open
 
 ## 为什么会有这条文档
 
-`AGENTS.md` 的发布前清单要求跑「`release check` → `pack` → `rehearse`」，`magpie-plugin-npm` 技能也写了 `release.mjs version`。这些子命令当时**一个都不存在**，是照着一个还没实现的设计写的文档。
+`AGENTS.md` 的发布前清单要求跑「`release check` → `pack` → `rehearse`」，公共 `npm-publish` 技能也写了 `release.mjs version`。这些子命令当时**一个都不存在**，是照着一个还没实现的设计写的文档。
 
 一条文档比代码走得快，就会变成一串永远失败的指令。
 

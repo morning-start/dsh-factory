@@ -187,7 +187,7 @@ lib/*-engine.js       DSH bundle scheme 引擎（scaffold / conform / adopt）
 lib/*.js              本包的 DSH 产品能力：规则处理器、市场校验、发布就绪 / 沙盒演练、sandbox / ui /
                       test-model、bundle 检查等；通用机制从 SDK `common/*` import
 templates/bundle/     bundle 方案：recipe.json + 每个变体一个模板
-skills/               挂进本预设的 5 个 skill（new / sandbox / fix-error / npm / sdk）
+skills/               本包自带的 4 个 skill（new / sandbox / fix-error / sdk）；npm 账号侧用根 bundle 的公共 `npm-publish`
 errors/               已知错误：卡片（六字段）+ 正文，一条一个文件
 locale/{en,zh}.json   Plugin Manager 的标题 / 说明 / 详情路径
 market.json           插件市场那一行（声明，不是自动截断）
@@ -200,7 +200,7 @@ scripts/              CLI 与回归检查（adopt.mjs 规范化已有项目）
 ## 验证
 
 1. `dsh --profile desktop --dump-config` 里能看到一个插件列表以 `creator-tools`、`creator-skills` 结尾的 `preset-cordis`，且**没有** `creator-host` 这一行。
-2. **新开**一个使用本预设的会话，工具列表里有本包的工具，skill 列表里有 `dsh-plugin-new`、`dsh-plugin-sandbox`、`dsh-plugin-fix-error`、`dsh-plugin-npm`、`dsh-plugin-sdk`。
+2. **新开**一个使用本预设的会话，工具列表里有本包的工具，skill 列表里有 `dsh-plugin-new`、`dsh-plugin-sandbox`、`dsh-plugin-fix-error`、`dsh-plugin-sdk`、`npm-publish`。
 3. 新开一个标准模式会话，一个都没有。
 4. 对本仓库跑 `node scripts/check-project.mjs .`，全部规则通过。
 

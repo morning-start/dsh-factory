@@ -160,12 +160,6 @@
       "equals": "magpie-plugin-release"
     },
     {
-      "id": "skills-npm",
-      "type": "frontmatter-name",
-      "path": "skills/magpie-plugin-npm/SKILL.md",
-      "equals": "magpie-plugin-npm"
-    },
-    {
       "id": "lib-logs-nothing",
       "type": "no-console",
       "root": "lib",

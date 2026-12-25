@@ -166,7 +166,6 @@ describe('the commands the docs print', () => {
   const commands = [
     ['README.md', 'scripts/release.mjs version'],
     ['AGENTS.md', 'scripts/release.mjs version'],
-    ['skills/magpie-plugin-npm/SKILL.md', 'scripts/release.mjs version'],
     ['README.md', 'scripts/release.mjs pack'],
   ]
 

@@ -177,8 +177,9 @@
           - id: creator-tools
             name: '@morning-start/dsh-factory/plugin-creator/tools'
 
-          # Skills: a second filesystem provider, isolated to this package's own
-          # `skills/` directory. `includeDefaultRoots: false` keeps it from
+          # Skills: a second filesystem provider isolated to this package's own
+          # `skills/` directory plus the shared root `skills/` directory (the
+          # public npm-publish skill). `includeDefaultRoots: false` keeps it from
           # re-scanning the project and user roots that the shipped provider owns.
           - id: creator-skills
             name: '@deepseek-ai/dsh-skill-filesystem'
@@ -187,6 +188,7 @@
               includeDefaultRoots: false
               customSkillDirs:
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@morning-start/dsh-factory/package.json')), 'creators', 'plugin-creator', 'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@morning-start/dsh-factory/package.json')), 'skills')
 
 
 # ===== creators/magpie-creator (own preset: magpie creator) =====
@@ -343,8 +345,9 @@
           - id: magpie-tools
             name: '@morning-start/dsh-factory/magpie-creator'
 
-          # Skills: a second filesystem provider, isolated to this package's own
-          # `skills/` directory. `includeDefaultRoots: false` keeps it from
+          # Skills: a second filesystem provider isolated to this package's own
+          # `skills/` directory plus the shared root `skills/` directory (the
+          # public npm-publish skill). `includeDefaultRoots: false` keeps it from
           # re-scanning the project and user roots that the shipped provider owns.
           - id: magpie-skills
             name: '@deepseek-ai/dsh-skill-filesystem'
@@ -353,3 +356,4 @@
               includeDefaultRoots: false
               customSkillDirs:
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@morning-start/dsh-factory/package.json')), 'creators', 'magpie-creator', 'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@morning-start/dsh-factory/package.json')), 'skills')

@@ -30,7 +30,8 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
 
 - root — `@morning-start/dsh-factory`: `index.js` (Host plugin, mounts the `dsh-factory` service),
   `cordis.patch.yml` (the Host row + the two preset declarations `dsh creator` and `magpie creator`),
-  `creators/plugin-creator` and `creators/magpie-creator` (tools, skills, templates, lib, tests, docs).
+  `creators/plugin-creator` and `creators/magpie-creator` (tools, skills, templates, lib, tests, docs),
+  and `skills/` (the shared public `npm-publish` skill used by both presets).
 - `packages/sdk` — `@morning-start/dsh-factory-sdk`: one package with a hosted
   half and a class-agnostic common capability layer. It contains no
   creator-specific tooling.
@@ -62,7 +63,7 @@ This repository is a pnpm workspace: the DSH factory bundle is the root package 
   [pilot](docs/design/04-pilot-plugin-creator.md),
   [magpie toolkit](docs/design/05-migrate-magpie-creator.md).
 
-Checks: `pnpm run check` (build + `node --test`: SDK 83 + Magpie 179), `dsh_plugin_check` and `dsh_project_check`.
+Checks: `pnpm run check` (build + `node --test`: SDK 83 + Magpie 179 + npm-publish 5), `dsh_plugin_check` and `dsh_project_check`.
 The toolkit subfolders keep their own suites: `creators/plugin-creator` (`scripts/check-project.mjs`,
 `scripts/try-tool.mjs`) and `creators/magpie-creator` (`scripts/check-project.mjs`).
 

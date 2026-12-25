@@ -262,7 +262,7 @@ npm trust revoke <包名> --id=<id> # 轮换/改名时用
 | 环境 | 用什么 |
 |---|---|
 | 你本人在真终端 | `npm trust ...`，它会打印链接并等你确认 |
-| 非交互（agent、CI、脚本） | 直接向 registry 发那三步：拿未脱敏的 `authUrl` → 用户过 2FA → 带票重发。做法与踩过的细节在 [`skills/dsh-plugin-npm`](../skills/dsh-plugin-npm/SKILL.md) 第四节 |
+| 非交互（agent、CI、脚本） | 直接向 registry 发那三步：拿未脱敏的 `authUrl` → 用户过 2FA → 带票重发。做法与踩过的细节在根 bundle 的公共 `npm-publish` skill 第四节 |
 | 想绕开 CLI 自己动手 | 浏览器表单：npmjs.com → 这个包 → Settings → **Trusted Publisher** |
 | 只想看会配成什么 | `--dry-run`，不需要 2FA，任何环境都能跑 |
 
@@ -275,7 +275,7 @@ E403  Granular access tokens that bypass two-factor authentication
 
 2FA 本身也要真人在场：安全密钥要插进去触摸、指纹要按——程序注入的点击不算「用户激活」，页面会原地不动。
 
-账号与 registry 那一侧的判断（信任关系、token 与 OIDC 的取舍、dist-tag、`deprecate` 代替 `unpublish`、各种 npm 报错的原因）在 [`skills/dsh-plugin-npm/SKILL.md`](../skills/dsh-plugin-npm/SKILL.md)。
+账号与 registry 那一侧的判断（信任关系、token 与 OIDC 的取舍、dist-tag、`deprecate` 代替 `unpublish`、各种 npm 报错的原因）在根 bundle 的公共 `npm-publish` skill。
 
 什么时候才需要 token：用不了 OIDC 的时候（私有 registry、self-hosted runner）。那时才加 `NPM_TOKEN` secret，并接受它是长期有效的、需要轮换——能不用就别用。
 

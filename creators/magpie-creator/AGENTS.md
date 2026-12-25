@@ -20,7 +20,7 @@
 index.js              7 个工具，唯一入口；只挂进 magpie 预设，没有 Host 行
 cordis.patch.yml      bundle patch：只有 magpie 预设（含逐字复制的 preset-cordis 段）
 lib/                  magpie 定位、包检查、加载检查、脚手架、沙箱、registry、doctor、隐私扫描、建仓库
-skills/               9 个 skill，各自一个目录一个 SKILL.md
+skills/               8 个自带 skill，各自一个目录一个 SKILL.md；npm 账号侧用根 bundle 的公共 `npm-publish`（预设共 9 个）
 templates/            7 种 magpie 插件的最小实现，带测试；`_release/` 是共用的发版工作流
 scripts/              13 个命令行入口，和工具共用 lib/
 errors/               已知错误卡片（六字段 + 系统原文），见 errors/README.md
