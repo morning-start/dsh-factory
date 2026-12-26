@@ -154,7 +154,7 @@ export async function activateCreator(creatorCtx) {
   register({
     name: 'magpie_plugin_check',
     description:
-      'Check a magpie plugin package the way magpie loads it: manifest and entry, provider exports, moejs limits for middleware/routing/agent files (no timers, no fetch, no Node APIs, no bare imports), page bridge/inline-script/asset/permission rules, panel and action limits, hooks exports, community naming, and the registry.json entry magpie\'s Plugins page reads. Read-only. With load: true it also imports the package and calls its plugin functions with a stand-in client, the way the community repository\'s checker does. A fail is something magpie would refuse to load; a warn is something it would silently do differently.',
+      'Check a magpie plugin package the way magpie loads it: manifest and entry, provider exports, moejs limits for middleware/routing/agent files (no timers, no fetch, no Node APIs, no bare imports), page bridge/inline-script/asset/permission rules, page-service shape and frame-ancestors hazards, panel and action limits, hooks exports, community naming, and the registry.json entry magpie\'s Plugins page reads. Read-only. With load: true it also imports the package and calls its plugin functions with a stand-in client, the way the community repository\'s checker does. A fail is something magpie would refuse to load; a warn is something it would silently do differently.',
     parameters: {
       dir: { type: 'string', required: true, description: 'Absolute path to the package directory (the folder holding package.json).' },
       load: { type: 'boolean', description: 'Also import the package and call its plugin functions (runs its top-level code in this process; signs in to nothing and sends no request).' },

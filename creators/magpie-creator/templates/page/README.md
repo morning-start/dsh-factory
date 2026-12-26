@@ -13,6 +13,7 @@ sign-ins or request bodies: treat what a page can read as public.
 | Read | Gives |
 |---|---|
 | `usage:summary` | calls, errors, tokens and cost for `today`, `7d` or `30d`, with the top 20 models |
+| `usage:day` | one day's totals by agent and model, with their icons; `date`, `from` and `tz` are optional |
 | `providers:list` | each provider's id and name |
 
 ## What the page can do

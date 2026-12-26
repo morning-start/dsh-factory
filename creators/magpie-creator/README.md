@@ -72,7 +72,7 @@ Magpie 模式会：
 | `magpie-plugin-provider` | 供应商：登录方式、loader、模型、额度、续期、签到 |
 | `magpie-plugin-gateway` | 中间件 / 路由策略 / 异步钩子：moejs 限制、钩子签名、超时 |
 | `magpie-plugin-tools-agent` | 工具（MCP）与 Agent 插件 |
-| `magpie-plugin-page` | 页面、面板、菜单项 |
+| `magpie-plugin-page` | 页面、面板、菜单项；页面要联网时用「页面 + 本地服务」（`magpie.page.service`） |
 | `magpie-plugin-sandbox` | 在沙箱里测，不碰用户的 magpie |
 | `magpie-plugin-debug` | 装不上 / 不生效 / 登录失败 / 页白屏 |
 | `magpie-plugin-release` | 发版、`magpie://` 链接、registry.json、GitHub 标签 |
@@ -140,7 +140,7 @@ lib/                  magpie 定位、包检查、加载检查、脚手架、沙
 skills/               8 个自带 skill；公共 npm-publish 由根 bundle 提供并挂进本预设（共 9 个）
 templates/            7 种插件的模板
 scripts/              命令行入口，和工具共用 lib/
-test/                 167 个测试
+test/                 186 个测试
 docs/                 更长的说明
 ```
 

@@ -63,6 +63,11 @@ describe('the templates', () => {
     assert.match(workflow, /GITHUB_REF_NAME#v/)
     assert.match(workflow, /bun test/)
     assert.ok(workflow.includes('npm view "$name" version'), 'a package that is not on npm yet is told to publish by hand')
+    assert.match(
+      workflow,
+      /npm view "\$name@\$version" version/,
+      'a version already on npm skips the publish instead of failing the tag run',
+    )
     assert.doesNotMatch(workflow, /\{\{\w+\}\}/, 'no template placeholder is left unfilled')
   })
 
@@ -123,6 +128,15 @@ describe('the templates', () => {
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
     assert.deepEqual(pkg.magpie.permissions, ['usage:summary'])
     assert.ok(existsSync(join(dir, pkg.magpie.page.file)))
+  })
+
+  test('the provider and tools templates expose exports["."] for the release check', () => {
+    for (const kind of ['provider', 'tools']) {
+      const dir = join(fresh(), kind)
+      scaffold({ dir, kind, packageName: `@acme/${kind}-x`, description: 'd' })
+      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+      assert.equal(pkg.exports?.['.'], './index.mjs', kind)
+    }
   })
 
   test('the middleware template ships cases the community harness can run', () => {

@@ -1,7 +1,7 @@
 // The checker's own rules, tested against packages that should pass and
 // packages that should not. A rule that never fires is as bad as one that
 // fires on a good package, so both directions are covered.
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, describe, test } from 'node:test'
@@ -110,6 +110,90 @@ describe('a good page', () => {
   })
   test('has no findings', () => {
     assert.deepEqual(checkPackage(dir).findings, [])
+  })
+})
+
+describe('a page with a local service', () => {
+  const servicePage = (overrides = {}) => {
+    const { service = { port: 3491, option: 'pagePort' }, entry = true, serverSource, options = { pagePort: 3491 }, extra = {} } = overrides
+    return makePackage({
+      'package.json': {
+        name: '@acme/notes',
+        version: '0.1.0',
+        description: 'notes',
+        license: 'MIT',
+        repository: { type: 'git', url: 'git+https://github.com/o/r.git' },
+        ...(entry ? { main: './index.mjs' } : {}),
+        magpie: {
+          page: { title: 'Notes', file: 'page/index.html', service },
+          permissions: ['usage:summary'],
+          options,
+        },
+        ...extra,
+      },
+      ...(entry
+        ? {
+            'index.mjs':
+              serverSource ??
+              'export default { id: "notes", server: async () => ({}) }\n',
+          }
+        : {}),
+      'page/index.html':
+        '<!doctype html><script src="_magpie/bridge.js"></script><script src="boot.js" defer></script>',
+      'page/boot.js': 'await magpie.ready\nlocation.replace(magpie.service)\n',
+      'web/index.html': '<!doctype html><script src="app.js"></script>',
+      'web/app.js': 'await fetch("api/models")\n',
+      'lib/server.mjs':
+        'const HTML_CSP = "default-src \'self\'; frame-ancestors \'self\' wails: http://wails.localhost http://127.0.0.1:*"\nexport const csp = HTML_CSP\n',
+    })
+  }
+
+  test('a valid service with the magpie window in frame-ancestors has no findings', () => {
+    assert.deepEqual(checkPackage(servicePage()).findings, [])
+  })
+
+  test('a service port outside 1-65535 is refused', () => {
+    const report = checkPackage(servicePage({ service: { port: 70000 } }))
+    assert.ok(rules(report, 'fail').includes('page-service'))
+  })
+
+  test('a service without a host entry is refused', () => {
+    const report = checkPackage(servicePage({ entry: false }))
+    assert.ok(rules(report, 'fail').includes('page-service-host'))
+  })
+
+  test("frame-ancestors 'self' alone is reported as a blank desktop page", () => {
+    const dir = servicePage()
+    const server = readFileSync(join(dir, 'lib/server.mjs'), 'utf8').replace(/ wails: http:\/\/wails\.localhost[^"]*/, '')
+    writeFileSync(join(dir, 'lib/server.mjs'), server, 'utf8')
+    const report = checkPackage(dir)
+    assert.ok(rules(report, 'warn').includes('page-ancestors'))
+  })
+
+  test('usage:day is a read magpie offers', () => {
+    const dir = servicePage()
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+    pkg.magpie.permissions = ['usage:day']
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg, null, 2), 'utf8')
+    assert.deepEqual(checkPackage(dir).findings, [])
+  })
+})
+
+describe('a default export beside named hooks', () => {
+  test('{ id, server } drops the named exports and is reported', () => {
+    const dir = makePackage({
+      'package.json': {
+        name: '@acme/both',
+        version: '0.1.0',
+        type: 'module',
+        main: './index.mjs',
+        magpie: { page: { title: 'Both', file: 'page/index.html' } },
+      },
+      'index.mjs':
+        'export const BothPlugin = async () => ({ auth: { provider: "both", methods: [{ type: "api" }] }, config: async () => {} })\nexport default { id: "both", server: async () => ({}) }\n',
+      'page/index.html': '<script src="_magpie/bridge.js"></script>',
+    })
+    assert.ok(rules(checkPackage(dir), 'warn').includes('default-export-service'))
   })
 })
 

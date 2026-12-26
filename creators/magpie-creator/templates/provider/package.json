@@ -4,6 +4,7 @@
   "description": "{{description}}",
   "type": "module",
   "main": "./index.mjs",
+  "exports": { ".": "./index.mjs" },
   "files": ["index.mjs", "README.md"],
   "keywords": ["magpie", "opencode", "opencode-plugin", "{{short}}"],
   "license": "MIT",

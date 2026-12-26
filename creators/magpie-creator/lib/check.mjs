@@ -251,7 +251,7 @@ export function checkPackage(dir) {
   }
   if (magpie.agent) checkMoejsModule(join(root, magpie.agent), magpie.agent, 'agent', fail, warn)
   if (magpie.hooks) checkHooksModule(join(root, magpie.hooks), magpie.hooks, fail, warn)
-  if (magpie.page) checkPage(magpie.page, root, files, fail, warn)
+  if (magpie.page) checkPage(magpie.page, root, files, pkg, fail, warn)
   if (magpie.panels) checkPanels(magpie.panels, root, files, fail, warn)
   if (magpie.agent) checkAgent(join(root, magpie.agent), magpie.agent, fail, warn)
   if (magpie.privacyModels) checkPrivacyModels(magpie.privacyModels, root, files, fail, warn)
@@ -340,6 +340,14 @@ function checkProviderSource(source, entry, fail, warn) {
   }
   if (/export\s+default\s+(?:async\s+)?\(/.test(source) && !/id\s*:/.test(source)) {
     warn('default-export', 'a default export must be { id, server } (OpenCode v1); a bare function is not loaded', entry)
+  }
+  // magpie's host loader returns ONLY the default export's `server` when the
+  // default is an object with server/id/tui; every named export — provider
+  // hooks included — is dropped. A page service must therefore be a named
+  // export when the same package also has hooks.
+  const defaultObject = /export\s+default\s*\{([\s\S]*?)\}/.exec(source)
+  if (defaultObject && /\bserver\b/.test(defaultObject[1]) && /\bid\s*:/.test(defaultObject[1]) && fnNames.length) {
+    warn('default-export-service', `a default { id, server } export makes magpie load only its server; the other exported hooks are dropped — export the page service as a named function instead`, entry)
   }
   if (/\bimport\s+[^'"]*from\s+['"]@opencode-ai\/plugin['"]/.test(source)) {
     warn('dependency', '@opencode-ai/plugin is only needed for tool()/zod helpers; plain JSON Schema needs no dependency', entry)
@@ -663,7 +671,7 @@ function functionBody(source, name) {
   return braceBlock(source, open)
 }
 
-function checkPage(page, root, files, fail, warn) {
+function checkPage(page, root, files, pkg, fail, warn) {
   if (!isObject(page)) {
     fail('page', 'magpie.page is an object with title, file and icon', 'package.json')
     return
@@ -673,6 +681,7 @@ function checkPage(page, root, files, fail, warn) {
   if (page.replaces !== undefined && !REPLACEABLE_PAGES.has(page.replaces)) {
     fail('page-replaces', `magpie.page.replaces is one of ${[...REPLACEABLE_PAGES].join(', ')}`, 'package.json')
   }
+  if (page.service !== undefined) checkPageService(page.service, root, files, pkg, fail, warn)
   if (typeof page.file !== 'string') {
     fail('page-file', 'magpie.page.file is the page HTML inside the package', 'package.json')
     return
@@ -715,6 +724,70 @@ function checkPageHtml(html, rel, pageFile, files, fail, warn) {
     warn('page-network', `${rel} looks like it reaches the network; the page's policy is connect-src 'none'`, rel)
   }
   if (/<form\b|<iframe\b/.test(html)) warn('page-form', `${rel} has a form or frame; the page's policy allows neither`, rel)
+}
+
+// magpie.page.service: { port, option? }. magpie parses this leniently and
+// silently leaves the page without a service when the shape is wrong; the
+// service only exists when the package has a host part (main/exports) to
+// start it. A service's HTML is framed by magpie's window (http://wails.localhost
+// on Windows, wails://localhost on macOS/Linux), so `frame-ancestors 'self'`
+// alone makes the window show "127.0.0.1 refused to connect".
+function checkPageService(service, root, files, pkg, fail, warn) {
+  if (!isObject(service)) {
+    fail('page-service', 'magpie.page.service is { port: <1–65535>, option?: "<option name>" }; a wrong shape is ignored and the page gets no service', 'package.json')
+    return
+  }
+  if (!portNumber(service.port)) {
+    fail('page-service', 'magpie.page.service.port is a whole number from 1 to 65535 (a numeric string also works); anything else leaves the page without its service', 'package.json')
+  }
+  if (service.option !== undefined && (typeof service.option !== 'string' || service.option.trim().length > 64)) {
+    warn('page-service-option', 'magpie.page.service.option is a string of at most 64 characters naming the plugin option that moves the port; it is ignored otherwise', 'package.json')
+  }
+  if (!pkg.main && !pkg.exports) {
+    fail('page-service-host', 'magpie.page.service needs a host entry (main or exports) to start the service; a page alone has no host, so magpie ignores the service', 'package.json')
+  }
+  const option = typeof service.option === 'string' ? service.option.trim() : ''
+  const options = isObject(pkg.magpie) && isObject(pkg.magpie.options) ? pkg.magpie.options : null
+  if (option && options && !(option in options)) {
+    warn('page-service-option', `magpie.page.service.option names ${option}, which magpie.options does not declare; the plugin's options editor cannot show or move that port`, 'package.json')
+  }
+  checkPageServiceCsp(root, files, warn)
+}
+
+/** v as a TCP port: 1–65535, or a string of one (magpie's own portOf). */
+function portNumber(v) {
+  if (typeof v === 'number') return Number.isInteger(v) && v >= 1 && v <= 65535
+  if (typeof v === 'string' && /^\d+$/.test(v.trim())) {
+    const n = Number(v.trim())
+    return n >= 1 && n <= 65535
+  }
+  return false
+}
+
+// A page service is served from the package itself, so its CSP is only found
+// by reading the package's source. Only a package that states frame-ancestors
+// without ever naming magpie's windows is reported: a policy built from
+// constants may name them elsewhere, so the check stays conservative.
+function checkPageServiceCsp(root, files, warn) {
+  const texts = []
+  for (const rel of files) {
+    if (!/\.(?:[cm]?js|jsx|ts|tsx|html|css)$/.test(rel)) continue
+    try {
+      texts.push({ rel, text: readFileSync(join(root, rel), 'utf8') })
+    } catch {
+      // an unreadable file is reported by the manifest checks
+    }
+  }
+  const namesWindows = texts.some(({ text }) => /\bwails:/i.test(text) || /wails\.localhost/i.test(text))
+  if (namesWindows) return
+  for (const { rel, text } of texts) {
+    if (!/frame-ancestors/i.test(text)) continue
+    for (const match of text.matchAll(/frame-ancestors\s+([^"`;\n<]*)/gi)) {
+      if (/\bwails:/i.test(match[1]) || /wails\.localhost/i.test(match[1])) continue
+      warn('page-ancestors', `${rel}: frame-ancestors names no magpie window origin (wails: and http://wails.localhost); the desktop window shows "127.0.0.1 refused to connect" instead of the page`, rel)
+      break
+    }
+  }
 }
 
 function checkPanels(panels, root, files, fail, warn) {
@@ -1013,7 +1086,7 @@ function checkActions(actions, page, fail, warn) {
 }
 
 function checkPermissions(permissions, fail, warn) {
-  const known = new Set(['usage:summary', 'providers:list'])
+  const known = new Set(['usage:summary', 'usage:day', 'providers:list'])
   for (const permission of permissions) {
     if (!known.has(permission)) fail('permission', `${permission} is not a read magpie offers; the page is refused it`, 'package.json')
   }

@@ -95,6 +95,16 @@ jobs:
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          # A tag for a version already on npm must not fail the run: the first
+          # version is often published by hand (trusted publishing only exists
+          # for an existing package), and re-tagging/pushing that commit should
+          # still open the release below.
+          name="$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).name")"
+          version="$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version")"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already on npm; skipping the publish"
+            exit 0
+          fi
           if [ -n "${NPM_TOKEN}" ]; then
             printf '//registry.npmjs.org/:_authToken=%s\n' "${NPM_TOKEN}" > "${HOME}/.npmrc"
             echo "publishing with the NPM_TOKEN secret"
