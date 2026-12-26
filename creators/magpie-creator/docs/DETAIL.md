@@ -75,7 +75,19 @@ A middleware must export at least one of `onRequest`, `onEvent`, `onResponse`,
 
 **Pages**: `_magpie/bridge.js` must be loaded; no inline `<script>`; every
 `src`/`href` must resolve inside the package; `magpie.permissions` may only name
-`usage:summary` and `providers:list`; a panel may not fix `html`/`body` height.
+`usage:summary`, `usage:day` and `providers:list`; a panel may not fix
+`html`/`body` height.
+
+**A page's local service (`magpie.page.service`)**: `port` must be a whole
+number from 1 to 65535 (a numeric string also works); magpie silently ignores a
+wrong shape, so the checker fails it (`page-service`). A package with no
+`main`/`exports` has no host to start the service and fails (`page-service-host`);
+`option` must be a string and should have a default under `magpie.options`. A
+`frame-ancestors` directive that never names a magpie window origin (`wails:` /
+`http://wails.localhost`) warns as `page-ancestors` — the desktop window shows
+“127.0.0.1 refused to connect” instead of the page. A `default { id, server }`
+export beside named plugin exports warns as `default-export-service`: magpie
+loads only the default's `server` and drops every other hook.
 
 **Agents**: `id` uses lower-case letters, digits, `.`, `_` and `-`; it may not
 be one of magpie's own agents; `library.mcp` requires `mcpFormat`, and that
@@ -161,8 +173,8 @@ here, so "all clear" does not mean these:
 - **Hook return shapes**: what a hook may not change is checked; whether the body
   it returns is well-formed is not (`undefined` keeps the request, but `null`, a
   string or a partial object cannot be judged statically).
-- **Pages**: permissions are limited to `usage:summary` and `providers:list`;
-  `magpie.openPlugin`'s 1.5 s rate limit is not checked.
+- **Pages**: permissions are limited to `usage:summary`, `usage:day` and
+  `providers:list`; `magpie.openPlugin`'s 1.5 s rate limit is not checked.
 - **Panels**: `slot` must be one of four and at most eight panels exist; the
   2400 px `<html>` ceiling is only approximated by "no fixed height".
 
@@ -195,7 +207,9 @@ Only a **provider** package has hooks to check. Middleware, routings, pages,
 agents and async hooks are modules magpie loads differently, and a page's
 `{ id, server }` default export is its host part, not a plugin. Checking them
 as providers is how the first version of this produced thirty false alarms
-against real packages.
+against real packages. (A default export makes magpie load only its `server`;
+the named exports of the same module are dropped — a page service is a named
+export when the package has other hooks.)
 
 **A routing is now really run.** `--load` imports a package's
 `magpie.gateway` module and calls every strategy with three stand-in seats (an

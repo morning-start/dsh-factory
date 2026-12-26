@@ -28,6 +28,7 @@ magpie_plugin_check({ dir: '<包目录>', load: true })
 然后逐条过：
 
 - [ ] `package.json` 有 `name`、`version`、`description`、`license`、`repository`、`files`；
+- [ ] 有入口的包（供应商、工具等）把入口写进 `exports["."]`（`main` 保留，magpie 和通用发版检查都能解析到它）；
 - [ ] `repository` 指向这个 GitHub 仓库——provenance 需要它，工作流会先核对，不一致直接失败；
 - [ ] `files` 只列真正要发的（入口、README、页面资源），测试和 fixtures 不发；
 - [ ] README 写清楚：登录什么、怎么登录、登录信息存在哪、有哪些模型（或：它做什么、从哪儿出现）；
@@ -87,6 +88,8 @@ git push --follow-tags
 工作流会核对 tag 与 `package.json` 的版本（不一致直接失败）、核对 `repository` 指向当前 GitHub 仓库（provenance 需要）、跑 `bun test`、`npm publish --provenance --access public`，再开一个 GitHub Release。
 
 - 包名带 scope 时要 `--access public`；
+- 这个版本已经在 npm 上时（典型是首版在本地手动发过），工作流会**跳过** `npm publish` 并继续建 GitHub Release——所以本地首版之后补推 tag 是安全的；
+- 包还没在 npm 上时，`magpie plugin add <npm 包名>` 装不上；先用 `magpie plugin add github:owner/repo` 或本地文件夹，发布之后再换成 npm 名；
 - 安装脚本不会运行（magpie 用 `bun add` 且不跑 install scripts），所以**不要依赖 postinstall 构建**；
 - 没有这个文件的老包，手动发：`npm publish --access public`。
 

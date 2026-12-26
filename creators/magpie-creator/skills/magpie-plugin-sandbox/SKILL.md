@@ -64,7 +64,7 @@ node scripts/sandbox.mjs run dev -- quota
 | 中间件 | 沙箱里加一个供应商（假 key 也行），发一次请求，看钩子有没有被调用、有没有改写 |
 | 路由 | 沙箱里加供应商和模型，`group add <名字> models=<模型> routing=<插件短名>/<策略>`，看分组里显示的路由名 |
 | 工具 | `run dev -- tools` 列出工具，`run dev -- tool <插件短名>_<工具名> --参数 …` 直接调一次 |
-| 页面 | `command` 拿到环境变量，交给用户开 `magpie web` 看那一页（沙箱里没有模型凭据，界面要用户自己点） |
+| 页面 | 带本地服务的页面（`magpie.page.service`）先在沙箱外直接 `curl 127.0.0.1:<端口>/` 验 200、CSP 头、`Origin: null` 的 OPTIONS/API；界面再用 `command` 的环境变量交给用户开 `magpie web` 看（沙箱里没有模型凭据，界面要用户自己点） |
 | Agent | `run dev -- agents` 看到它；给沙箱里的 Agent 选模型后看配置文件有没有被写对 |
 | 异步钩子 | 同中间件：发一次真请求，看 `plugin: …` 日志 |
 

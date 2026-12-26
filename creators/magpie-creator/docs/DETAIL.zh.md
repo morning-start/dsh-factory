@@ -47,7 +47,9 @@
 
 **moejs 模块**（中间件、路由、Agent）：不能裸包名 import、不能 `require`、不能定时器、不能 `fetch`、不能 `process`、不能 `Buffer`、不能 `node:` import。中间件至少要导出 `onRequest`、`onEvent`、`onResponse`、`onProvider`、`onAccount`、`onUsage` 之一。
 
-**页面**：必须加载 `_magpie/bridge.js`；不能有内联 `<script>`；每个 `src`/`href` 都要能解析到包内；`magpie.permissions` 只能写 `usage:summary` 和 `providers:list`；面板不能给 `html`/`body` 固定高度。
+**页面**：必须加载 `_magpie/bridge.js`；不能有内联 `<script>`；每个 `src`/`href` 都要能解析到包内；`magpie.permissions` 只能写 `usage:summary`、`usage:day` 和 `providers:list`；面板不能给 `html`/`body` 固定高度。
+
+**页面伴生服务（`magpie.page.service`）**：`port` 须是 1–65535 的整数（数字字符串也认），形状不对时 magpie 会静默当作没有 service，检查器判 `fail`（`page-service`）；没有 `main`/`exports` 的包起不了服务，判 `fail`（`page-service-host`）；`option` 必须是字符串且应在 `magpie.options` 里有默认值。包里的 `frame-ancestors` 若完全没提任何 magpie 窗口来源（`wails:` / `http://wails.localhost`），报 `warn`（`page-ancestors`）——桌面窗口会显示「127.0.0.1 拒绝连接」。同包的 `export default { id, server }` 与具名插件导出并存时报 `warn`（`default-export-service`）：magpie 只加载默认导出的 `server`，其余钩子被丢掉。
 
 **Agent**：`id` 只用小写字母、数字、`.`、`_`、`-`；不能是 magpie 自己的 agent；`library.mcp` 必须配 `magpie` 认识的 `mcpFormat`。
 
@@ -76,7 +78,7 @@
 **还没查的**（magpie 文档里有、检查器没有对应规则，所以全绿证明不了这些）：
 
 - **钩子的返回值形状**：只查了「不能改哪些字段」，不验证返回的 body 本身合不合法（比如 `undefined` 保留原请求这条是对的，但 `null`、字符串之类没法静态判断）。
-- **页面**：`magpie.permissions` 现在只认 `usage:summary` 和 `providers:list`；页面读不到密钥/账号，但 `openPlugin` 是 1.5 秒一次的限流——检查器不查调用频率。
+- **页面**：`magpie.permissions` 现在只认 `usage:summary`、`usage:day` 和 `providers:list`；页面读不到密钥/账号，但 `openPlugin` 是 1.5 秒一次的限流——检查器不查调用频率。
 - **面板槽位**：只查 `slot` 在四个里；文档说 `provider` 槽位对不提供 Provider 的插件也出现、最多 8 个（这个查了）、`<html>` 最高 2400px（只查了不给 `html`/`body` 固定高度）。
 
 检查器刻意保守：拿它跑社区仓库全部 65 个包，报出 22 条。`reserve` 的 `strategies` 是扁平的，magpie 不会列出它的路由——按文档这确实是毛病；其余 21 条是原有的 `keywords`/`community-name`/`page-form`/`permissions` 一类警告，没有新增误报。8 个真实的异步钩子包（aelios、agent-office、mail-watch、notify、nowledge-mem、powercontext、respire-memory）在新规则下**全部干净**——它们的 `fetch` 都传了 `ctx.signal`，`ctx.report` 用的也都是合法码。
@@ -87,7 +89,7 @@
 
 `--load`（也就是 `magpie_plugin_check { load: true }`）做的是社区仓库 `scripts/check.mjs` 做的事：像 magpie 的 Bun 宿主那样 import 入口，用一个替身 client 调用每个导出的函数，再检查返回的钩子的形状。这能抓到静态读源码抓不到的东西：少了 `auth.loader`、工具没有 `execute`、`config` 钩子没给供应商模型、入口 import 就抛错。
 
-**只有供应商包有钩子要查**。中间件、路由、页面、Agent、异步钩子是 magpie 用别的方式加载的模块，而页面的 `{ id, server }` 默认导出是它的 host 部分，不是插件。把它们当 provider 查，正是这个检查器第一版对着真包报了三十条误报的原因。
+**只有供应商包有钩子要查**。中间件、路由、页面、Agent、异步钩子是 magpie 用别的方式加载的模块，而页面的 `{ id, server }` 默认导出是它的 host 部分，不是插件。把它们当 provider 查，正是这个检查器第一版对着真包报了三十条误报的原因。（默认导出会让 magpie 只加载它的 `server`，同模块的具名导出会被丢掉；同包还有别的钩子时，页面服务要用具名导出。）
 
 **路由现在也真的跑**。`--load` 对 `magpie.gateway` 的包会 import 那个模块，然后用三个假座位（一个账号、一个 API key、一个正在休息）逐个调用每个策略，时限就是 magpie 给它的 20 ms。这补上了静态检查查不了的那半：值是不是函数或带 `order` 的对象、会不会抛、会不会挂住、返回的到底是不是座位下标的排列。返回 `undefined`、字符串、`[0]`，或者 20 ms 内不回答，都算失败——magpie 遇到这些会**静默**按列表顺序发请求，也就是策略看起来装了却从没生效。`onUsage` 也会被调一次（250 ms），抛错同样报出来。
 

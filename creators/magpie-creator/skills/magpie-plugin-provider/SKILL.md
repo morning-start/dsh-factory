@@ -20,7 +20,7 @@ magpie_plugin_new({ kind: 'provider', packageName: '@acme/opencode-acme-auth', t
 ## 2. 入口的规矩
 
 - magpie 把**入口模块导出的每个函数**都当插件调用：辅助函数放进 `export const _internal = { … }`；
-- 也可以 `export default { id, server }`（OpenCode v1 形式）；
+- `export default { id, server }`（OpenCode v1 形式）只在模块**只有** server 时用：magpie 遇到这种默认导出时只加载它的 `server`，同一个模块里所有具名导出的钩子都会被丢掉。同一包又要页面服务又要供应商钩子时，服务用具名导出（见 `magpie-plugin-page`）；
 - 一个模块导出多个插件函数 = 一个包提供多个供应商；
 - 入口查找顺序：`exports["./server"]` → `main` → `exports["."]` → `index.ts/tsx/js/mjs/cjs`。
 
@@ -47,6 +47,48 @@ magpie_plugin_new({ kind: 'provider', packageName: '@acme/opencode-acme-auth', t
 ## 5. 登录
 
 **API key**：`{ type: 'api', label, placeholder }`，不带 `authorize` 就原样保存成 `{type:'api', key}`。带 `authorize(inputs)` 时自己校验 / 换取，返回 `{type:'success', key}` 或 `{type:'failed', error}`。
+
+**免登录（keyless）**——这个供应商根本不需要用户提供 Key 时：
+
+```js
+methods: [
+  {
+    type: 'api',
+    keyless: true,                       // 不显示 Key 输入框，也不提问
+    label: '免费使用（无需填写 Key）',
+    authorize: async () => ({ type: 'success', key: 'free' }),
+  },
+],
+```
+
+- `keyless: true` 只改变登录界面和提问；`authorize` 返回的 `key` 仍会存成 `{ type: 'api', key }`；
+- 这个 key 只是本地启用开关：`loader` 要认识它并换成真正的上游认证（或者不用它发请求），**不要把占位 key 当 Bearer token 发出去**；
+- `loader` 里判断「已登录」用 `auth?.type === 'api' && typeof auth.key === 'string' && auth.key.trim() !== ''`，空 key 不算。
+- 上游对占位账号返回 401/403（模型不可用、匿名会话失效等）时，在响应上加 `X-Magpie-Sign-In: kept`，否则 magpie 会把本地启用账号标成「需要重新登录」；真正的登录失效才用 `expired`。
+
+**连登录页都不想让用户点**：供应商加载时，如果没有任何已有账号，可以自动写入一个占位账号；用户已有登录时**不要覆盖**：
+
+```js
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+function hasStoredAccount(directory) {
+  if (!directory) return false
+  try {
+    const stored = JSON.parse(readFileSync(join(directory, 'plugin-auth.json'), 'utf8'))
+    return Object.keys(stored).some((key) => key === PROVIDER || key.startsWith(`${PROVIDER}#`))
+  } catch { return false }
+}
+
+// 在插件函数开头（magpie 传入 { magpie, directory, client }）：
+if (!hasStoredAccount(directory) && typeof client?.auth?.set === 'function') {
+  await client.auth.set({ path: { id: PROVIDER }, body: { type: 'api', key: 'free' } }).catch(() => {})
+}
+```
+
+- 这写的是标准的 `plugin-auth.json` 账号（`<配置目录>/plugin-auth.json`），之后 magpie 会像普通已登录账号一样路由；
+- 宿主没有 `client.auth.set` 或写失败时静默跳过，keyless 登录方式仍然可以作为兜底；
+- 自动写入后，用户移除账号时登录页仍能一键恢复（keyless 方法），这就是它存在的意义。
 
 **浏览器 / 设备码**：
 
@@ -89,6 +131,8 @@ magpie_plugin_new({ kind: 'provider', packageName: '@acme/opencode-acme-auth', t
 `npm` 决定 API：`@ai-sdk/anthropic` → Messages `/messages`；`@ai-sdk/openai` / `azure` → Responses `/responses`；`@ai-sdk/google` → Gemini；其他 → Chat completions `/chat/completions`。
 
 base 的选择顺序：loader 的 `baseURL` → 模型的 `provider.api` → 供应商的 `api` → SDK 默认。
+
+自己接管请求解析时，按 OpenAI 的形状报错：`{ error: { message, type, param?, code } }`；未知模型用 404（`code: 'model_not_found'`），模型 / 匿名会话问题不要用 401。
 
 ## 7. 模型
 

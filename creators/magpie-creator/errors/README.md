@@ -41,6 +41,9 @@
 | [patch-scope-indent](patch-scope-indent.md) | 只覆盖一个预设的 bundle，被报成在每个模式里加载（误报） |
 | [release-subcommand-read-as-dir](release-subcommand-read-as-dir.md) | 按文档敲 `release.mjs version`，报 ENOENT |
 | [stale-rule-watches-deleted-dir](stale-rule-watches-deleted-dir.md) | 规则盯着已删除的目录，抛 ENOENT 却显示「全部通过」 |
+| [page-frame-ancestors](page-frame-ancestors.md) | 页面服务只写 `frame-ancestors 'self'`，桌面上显示「127.0.0.1 拒绝连接」 |
+| [page-opaque-origin-cors](page-opaque-origin-cors.md) | 沙盒页面 fetch 本地服务被 CORS 拦下（`Origin: null` 预检） |
+| [page-service-port-in-use](page-service-port-in-use.md) | 宿主重启时旧进程还占着端口，新服务 EADDRINUSE 后放弃，页面连不上 |
 
 ## 写新卡片的顺序
 

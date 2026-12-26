@@ -37,6 +37,7 @@ magpie_plugin_check({ dir: '<包目录>', load: true })
 - `hooks`：加载后钩子的形状不对（没有 loader、方法类型不认识、工具没有 `execute`）；
 - `*-moejs`：中间件 / 路由 / Agent 里用了 `fetch`、定时器、`process`、`Buffer`、裸包名 import——这些在 moejs 里都没有，magpie 会加载失败或静默不生效；
 - `page-bridge` / `page-inline-script` / `page-asset`：页面没引 `_magpie/bridge.js`、有内联脚本、引用了包外文件——页面会白屏或显示「已停止工作」；
+- `page-service` / `page-service-host` / `page-ancestors` / `default-export-service`：本地服务声明写错、没有宿主入口、CSP 的 `frame-ancestors` 没放行 magpie 窗口，或 `export default { id, server }` 把同包的具名钩子挤掉；
 - `permission`：页面声明了 magpie 不提供的读取，读取会被拒；
 - `agent-mcp-format`：`library.mcp` 没配 `mcpFormat`，插件直接不加载；
 - `registry`：包里的 `registry.json` magpie 读不完整（一条类型不对，丢掉全部条目）。
@@ -54,6 +55,12 @@ magpie_sandbox({ action: 'list', name: 'debug' })
 `list` 里看不到你的插件 / 看不到它的钩子和工具，就是没加载成功——回到第 1 步。
 
 ## 3. 按症状定位
+
+### 装的时候就失败
+
+- 报错指向 npm 镜像（例如 `repo.huaweicloud.com` 的 404）或社区仓库 `dist` 分支的 503：是这个源缺包或暂时不可用，不是插件代码问题。`magpie plugin registry` 看当前 npm 源，必要时切回官方源重试；
+- 用 npm 包名装却提示找不到：包还没发布，或在当前 registry 上不存在。先 `magpie plugin add github:owner/repo` 或本地目录验证插件本身，发布后再换 npm 名；
+- 本地目录安装报「no main / exports」之类：回第 1 步看 `entry` / `exports` 规则，网络和镜像不背这个锅。
 
 ### 装上但登录不了
 
@@ -95,7 +102,29 @@ magpie_sandbox({ action: 'list', name: 'debug' })
 - 10 秒内没有 `await magpie.ready` 就会被判为没回应。
 - 脚本必须是文件；内联 `<script>` 不执行。`connect-src 'none'`：任何 `fetch`、WebSocket、表单、iframe 都不行。
 - 页面自己的脚本错误在页面里只显示「Script error.」，真错误在窗口控制台里。
-- 读取被拒：`magpie.read` 的名字必须在 `magpie.permissions` 里，而且只能是 `usage:summary`、`providers:list`。
+- 读取被拒：`magpie.read` 的名字必须在 `magpie.permissions` 里，而且只能是 `usage:summary`、`usage:day`、`providers:list`。
+
+### 页面跳到了 127.0.0.1，但显示「拒绝连接」
+
+先分清是**服务没在监听**，还是**frame 被拒绝**——两者的界面文案一样：
+
+1. `curl -sI http://127.0.0.1:<端口>/`：连不上才是服务没启动；返回 200 就说明服务活着，问题在浏览器/窗口这一层。
+2. 看响应头的 `Content-Security-Policy`：`frame-ancestors` 必须放行 magpie 窗口（`wails:` 与 `http://wails.localhost`）。只有 `'self'` 时 WebView2 会显示「127.0.0.1 refused to connect」，窗口控制台才有真话（`Refused to frame … because an ancestor violates … frame-ancestors`）。见 `errors/page-frame-ancestors.md`。
+3. 看 `magpie log -n 200` / 插件日志：`page service ready: http://127.0.0.1:<端口>` 说明服务起来了；`is busy … retrying` 说明新宿主在等旧宿主释放端口，等旧进程退出后应自动接管。若日志说放弃/直接返回，就是 `EADDRINUSE` 处理错了（见 `errors/page-service-port-in-use.md`）。
+4. 端口可能被挪过：`magpie.page.service.option` 指定的选项（例如 `pagePort`）才是实际端口；页面要从 `magpie.options` / `magpie.service` 取，不要写死。
+
+### 页面能显示，但数据/模型请求全失败
+
+- 页面 frame 是 `sandbox="allow-scripts"`，origin 是 `null`：去本地服务的 `fetch` 是跨域，带 `Origin: null` 并先发 OPTIONS 预检。
+- 控制台若是 `blocked by CORS policy … origin 'null' … preflight`：服务没处理 OPTIONS，或没有回 `Access-Control-Allow-Origin: null` / 允许 `content-type` 与 token 头。见 `errors/page-opaque-origin-cors.md`。
+- 通过 `magpie web` 访问时，magpie 代理只放行 `Origin: null`（或没有 Origin）的请求，其余 403——服务自己也要接受 `null`，不要拒掉。
+- 页面资源/接口写成 `/app.js`、`/api/models` 绝对路径时，在 `magpie web` 的代理路径下会 404；改成相对路径。
+
+### 改了页面或服务，界面没变化
+
+- magpie 会把隐藏的页面 frame 保留一段时间（约 10 分钟；`magpie.page.keepAlive: true` 时一直保留），旧 frame 不会自动换成新代码。让用户**完全退出并重开 magpie**，或等它被释放后再点开。
+- 服务本身不会随文件保存热重载：重开插件（开关一次）或重启 magpie 才会重新加载宿主代码。
+- 判断新代码有没有生效，先看日志里的 `page service ready` 行是否重新出现，再让用户刷新/重开页面。
 
 ### Agent 插件不出现
 
@@ -117,7 +146,7 @@ magpie log -n 200          # 最近 200 行
 - 文件夹插件：终端里每条 `magpie` 命令都会重新加载当前内容，**直接再跑一次就行**；
 - 应用里：把插件关掉再打开（加、删、更新、开关都会重启宿主）；
 - 中间件：magpie 每秒检查文件和 `plugins.json`，改了自动重载；
-- 页面：重新打开那一页。
+- 页面：改的是服务的宿主代码时，关开插件/重启 magpie；只改页面文件时重开那一页也可能还是旧 frame——隐藏的 frame 会保留一段时间，必要时重启 magpie。
 
 ## 6. 报告问题
 
