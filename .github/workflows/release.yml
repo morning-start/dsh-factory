@@ -178,7 +178,9 @@ jobs:
           # pipeline reports the last command's status, so the publish failure
           # would be lost.
           set +e
-          npm publish "$ASSET" --provenance --access public > /tmp/publish.log 2>&1
+          # Keep the ./ prefix: without it npm reads a bare dist/... path as a
+          # GitHub shorthand (`github:dist/...`) instead of the local tarball.
+          npm publish "./$ASSET" --provenance --access public > /tmp/publish.log 2>&1
           status=$?
           set -e
           cat /tmp/publish.log
