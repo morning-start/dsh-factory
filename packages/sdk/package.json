@@ -1,6 +1,7 @@
 {
   "name": "@morning-start/dsh-factory-sdk",
   "version": "0.1.0",
+  "private": true,
   "description": "The DSH Factory SDK: the Creator contract, orchestration core and DSH adapters (defineCreatorPlugin, createFactoryService), plus the class-agnostic common capability layer (common/*: npm release, repository, market mechanics, privacy, rule engine, template engine, fs). Creator-specific tooling lives in each creator package, not in the SDK.",
   "license": "MIT",
   "type": "module",

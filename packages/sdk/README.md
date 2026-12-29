@@ -12,6 +12,10 @@ layers with a one-way dependency between them:
   the generic rule engine, template generation and filesystem helpers. Node
   built-ins only; no class contract, host, or product default.
 
+The SDK is currently **private**: it remains a separate workspace package for source,
+tests and a possible future release, but it is not published to npm on its own. The root
+plugin builds it and packs it inside the plugin tarball through `bundleDependencies`.
+
 Creator-specific tooling is **not** SDK content. This repository is a collection
 of creators (`creators/plugin-creator`, `creators/magpie-creator`, ...); the DSH
 bundle scheme, DSH rule handlers, sandbox lifecycle, DSH market schema and each

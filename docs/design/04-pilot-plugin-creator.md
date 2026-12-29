@@ -62,7 +62,7 @@ DSH 仍把技能挂载为独立的 `dsh-skill-filesystem` 行（`cordis.patch.ym
 - `node scripts/try-tool.mjs` → `smoke ok`；guard 13/13 个环境用例、sandbox host 2 个、override 1 个；生成的 bundle 32 pass / 1 个预期 warn
 
 真实宿主 sandbox（模型 `glm-5.3-flash · routing group`）。试点当时沿用原项目做法（patch 覆盖 `preset-cordis`，即官方创造模式）；
-合并进根插件后已改为它自己的 preset `plugin-creator` /「dsh creator」，不再碰官方预设（见 D-011）：
+合并进根插件后已改为它自己的 preset `plugin-creator` /「DSH Creator」，不再碰官方预设（见 D-011）：
 
 1. **有 factory**（sandbox `factory-pilot`：装本仓库 `@morning-start/dsh-factory` + `link:` 这个 Creator）：
    - host 启动、preset 挂载时 `factory.list()` 显示 `dsh.plugin-creator` 为 `activating` → 8 个工具注册成功、guard 返回函数（当时用临时 console.log 观测，已移除）。
@@ -79,8 +79,9 @@ DSH 仍把技能挂载为独立的 `dsh-skill-filesystem` 行（`cordis.patch.ym
 2. **工具名统一加 `<creatorId>.` 前缀**改动了对外可见的工具名（8 个全部变化）。这符合当前契约，但会连带改 skill 文案/用户习惯；
    要不要允许 manifest 声明工具短名/别名，等你拍板。
 3. **仓库自带的测试/生成脚本依赖旧的 Cordis `apply(ctx)` 形态**；凡是 Creator 迁移，这类脚本必须同步改成 mock CreatorContext（本次已改 `gen-tools-contract.mjs` 和 `try-tool.mjs`）。
-4. **SDK 尚未发布。** 试点把依赖写成 `^0.1.0` 只为过 `depends:bare-name`；现在工具包是根 bundle 的一部分，
-   由根 `package.json` 的 `workspace:^` 依赖 `packages/sdk` 解析，不再单独发布。要从 npm 安装这个 Creator，仍需先发 SDK（批次 5）。
+4. **SDK 保持私有。** 试点把依赖写成 `^0.1.0` 只为过 `depends:bare-name`；现在工具包是根 bundle 的一部分，
+   由根 `package.json` 的 `workspace:^` 依赖 `packages/sdk` 解析。SDK 不单独发布，构建后通过
+   根包的 `bundleDependencies` 打进插件 tarball，所以从 npm 安装这个 Creator 不再需要先发 SDK（见 D-018）。
 5. 只用了 `getService('workingDirectory')` 一处原 ctx 能力；没有更多把 Cordis Context 泄进 Creator 的需求。
 
 ## 迁移（2026-12-24）
@@ -91,4 +92,4 @@ DSH 仍把技能挂载为独立的 `dsh-skill-filesystem` 行（`cordis.patch.ym
 - 从 `packages/dsh-plugin-creator` 的过渡布局（`0581f8c`）改为根包内目录；`tmp/refs/dsh-plugin-creator` 删除（不再有第二份可编辑副本）。
 - 迁移后从新位置重跑：`check-project` 18 pass / 0 fail，`try-tool` smoke ok，根 `pnpm run check` 通过。
 - preset：原来 `creators/plugin-creator/cordis.patch.yml` 是覆盖官方 `preset-cordis`；根 `cordis.patch.yml` 现在只**声明自己的**
-  `preset-plugin-creator`（模式名「dsh creator」），不碰官方预设；该子目录里的旧 patch 文件仅作历史留存。
+  `preset-plugin-creator`（模式名「DSH Creator」），不碰官方预设；该子目录里的旧 patch 文件仅作历史留存。

@@ -106,8 +106,8 @@
   **不再作为独立 workspace 包**（`packages/` 下只留 `sdk`）。两者都用 `defineCreatorPlugin`，经根包的 SDK 依赖
   （`workspace:^` → `packages/sdk`）解析；`tmp/refs/` 的克隆已删除（原克隆是 `--depth 1`，未带入 git 历史）。
 - **一个插件、两个自己的 preset**：根 `@morning-start/dsh-factory` 是唯一发布的插件——Host 行 `dsh-factory` 之外，
-  根 `cordis.patch.yml` 声明两个 preset：`preset-plugin-creator`（config.id `plugin-creator`，模式名「dsh creator」）与
-  `preset-magpie`（config.id `magpie`，模式名「magpie creator」）。两个 preset 都以 shipped `preset-cordis` 的插件列表为底、
+  根 `cordis.patch.yml` 声明两个 preset：`preset-plugin-creator`（config.id `plugin-creator`，模式名「DSH Creator」）与
+  `preset-magpie`（config.id `magpie`，模式名「Magpie Creator」）。两个 preset 都以 shipped `preset-cordis` 的插件列表为底、
   追加自己的工具行与 skill 行（preset 的 plugins 是整体替换），**不覆盖任何官方 preset**（`创造模式` / `preset-cordis` 保持 shipped 原样）。
 - **为什么**：用户不想"一个仓库里管多个插件"，而是照 `dsh-context-lighten` 的做法：根 bundle 是插件本身，`packages/sdk` 是
   唯一库包，内置扩展放在根包目录里（类似对方的 `providers/`）。每个 Creator 用自己的 preset，而不是塞进官方创造模式。
@@ -117,9 +117,9 @@
   只针对根包源码的规则外（每个工具包保留自己的 `checks.json`）。
 - **取代**：当天早些时候"迁入 `packages/dsh-plugin-creator`、`packages/dsh-magpie-creator` 成为 workspace 一等包"的做法（`0581f8c`）——
   那是"一仓多插件"，不符合目标。
-- **验证**（真实 DSH 0.3.0-rc.4 sandbox `factory-merged`，只 link 根 bundle）：模式列表含 `dsh creator` 与 `magpie creator`；
-  官方 `创造模式` 会话里问 `dsh.plugin-creator.` 前缀工具 → 答"没有"；`dsh creator` 会话 → 8 个 `dsh.plugin-creator.*`；
-  `magpie creator` 会话 → 7 个 `dsh.magpie-creator.*`。
+- **验证**（真实 DSH 0.3.0-rc.4 sandbox `factory-merged`，只 link 根 bundle）：模式列表含 `DSH Creator` 与 `Magpie Creator`；
+  官方 `创造模式` 会话里问 `dsh.plugin-creator.` 前缀工具 → 答"没有"；`DSH Creator` 会话 → 8 个 `dsh.plugin-creator.*`；
+  `Magpie Creator` 会话 → 7 个 `dsh.magpie-creator.*`。
 - **遗留**：工具包目录里的旧 `package.json` / `cordis.patch.yml` / `.github/workflows/` / README 等是它们独立项目时期的脚手架，
   随目录保留（各自的 check-project 还能跑），但不再是发布单位；原来的两个 npm 包名（`@morning-start/dsh-plugin-creator`、
   `@morning-start/dsh-magpie-creator`）今后如何处置（停更/deprecate）待定。工具名带 `<creatorId>.` 前缀，skill 文档里的旧裸名未改。
@@ -138,7 +138,7 @@
 - **验证**：SDK 测试 71 pass（原 62 + boundary 1 + report 4 + conformance 4）；`pnpm run check` 通过（SDK 71 + Magpie 179）；plugin-creator 14 个 `try-*` 全绿、`check-project` 18/18、`check-skills` 通过。`try-market` 的「this repository」检查改为给真实 package 拷贝挂夹具 remote（本 monorepo 无 GitHub origin）。
 - **后续**：等 DSH bundle scheme（scaffold / standard / conform / adopt）的模板来源与标准路径参数化后，再决定要不要也下沉；magpie 的 repo / privacy 与 SDK 版合并；Report 类型接入各工具输出。
 
-## D-013 两个 creator 的预设显示名改为 dsh creator / magpie creator
+## D-013 两个 creator 的预设显示名改为 dsh creator / magpie creator（显示名后来定为 DSH Creator / Magpie Creator，见 D-017）
 
 - **定案**（只改用户可见的预设／模式显示名）：
   - `preset-plugin-creator`（config.id `plugin-creator`）：`插件开发模式` → `dsh creator`；
@@ -211,3 +211,23 @@
   `try-conform`（直接调用 `scaffold-engine` / `conform-engine`）。
 - **验证**：`pnpm run check`（SDK 83 + magpie 179）通过；plugin-creator 14 个 `try-*` 全绿、
   `check-project` 18/18。
+
+## D-017 两个 preset 的显示名定为 DSH Creator / Magpie Creator
+
+- **定案**（只改用户可见的预设／模式显示名）：
+  - `preset-plugin-creator`（config.id `plugin-creator`）：`dsh creator` → `DSH Creator`；
+  - `preset-magpie`（config.id `magpie`）：`magpie creator` → `Magpie Creator`。
+- **不变**：preset id、preset 行 id、creator id（`dsh.plugin-creator` / `dsh.magpie-creator`）、工具前缀、目录名（`creators/plugin-creator` / `creators/magpie-creator`）、包名都不动——只改显示名。
+- **同步**：根 `cordis.patch.yml`（生效的预设声明）+ `creators/magpie-creator/cordis.patch.yml`（历史留存副本）、两个 README、magpie 的 `package.json` / `market.json` 文案、`docs/design/*` 里的当前模式名引用。
+- **验证**：YAML 解析确认根 `cordis.patch.yml` 的两个 preset 的 `config.name` 分别为 `DSH Creator` 与 `Magpie Creator`；根项目 `docs:links`、`locale:parity` 等相关检查通过。
+
+## D-018 只发布插件：SDK 保持两层但改为 private，随插件 tarball 内置
+
+- **背景**：此前计划把 `@morning-start/dsh-factory-sdk` 与 `@morning-start/dsh-factory` 作为两个独立版本、两个 tag 分别发布（D-002，以及提交 `733a99c` 的 `sdk-v*` / `publish-sdk` job）。现在先不单独发布 SDK，只发布插件；但 SDK 仍保留为独立 workspace 包，源码、边界与测试结构不变，后续需要时再拆出去发布。
+- **定案**：
+  - `packages/sdk/package.json` 标 `"private": true`；不监听 `sdk-v*` tag，删除 `publish-sdk` job，CI 只由 `v*` tag 发布根插件。
+  - 根 `package.json` 保留 `"@morning-start/dsh-factory-sdk": "workspace:^"` 依赖，并把它列入 `bundleDependencies`。CI 先 `pnpm install --frozen-lockfile`、`pnpm run build`，再用 pnpm 12 的 `pnpm pack`；私有 SDK 的构建产物会进入插件 tarball 的 `node_modules/@morning-start/dsh-factory-sdk/`，安装插件无需从 registry 取 SDK。
+  - release job 的 Pack 之后新增校验：tarball 必须含 SDK 的 `dist/index.js` 与 `package.json`，打包后的 `dependencies` 不能残留 `workspace:` 协议，且 `bundleDependencies` 要列出 SDK。
+- **不变**：两层源码结构、SDK 自己的版本号、根插件对外入口/预设/creator 均不动；`packages/sdk` 仍是独立 workspace 包，SDK 代码仍不内联进根包源码。
+- **后续**：若要单独发布 SDK，移除 `private`，恢复独立的 SDK tag/job，并把根插件的依赖改为正常 registry 版本、去掉内置打包；在此之前第三方拿不到独立 SDK，只能装本插件。
+- **验证**：本地 `pnpm build` 后 `pnpm pack` 产出插件 tarball 含私有 SDK 的 `dist`；在空目录安装该 tarball 后可直接 import 根插件。CI 的 release workflow 用同样两条检查守住这一点。

@@ -2,6 +2,7 @@
 
 依据 2026-12-23 的《多Creator契约设计》，收敛成当前落地的形态：
 **一个 SDK 包**（契约 + 编排核心 + 托管/降级胶水）加一个可安装的 DSH Host 插件（根 bundle）。
+源码保持这两层；SDK 现阶段是 private 包，不单独发布，随插件 tarball 内置（D-018）。
 
 ## 目标
 
@@ -18,18 +19,18 @@
 | SDK | `@morning-start/dsh-factory-sdk` | Creator 与 Host 插件共同依赖 | `./contract` 协议（类型 + 校验 + testing 规则）；`./core` 编排（ResourceQueue、CreatorRegistry、Context 工厂）；`defineCreatorPlugin` 运行时自动选托管或本地降级；`./common` 与实现类无关的公共能力 | 不自己激活；不 import Cordis 运行时；`common` 不 import 类契约 / 宿主 / 产品 |
 | Host 插件 | 根包 `@morning-start/dsh-factory` | DSH Host 行 `dsh-factory` | 提供 `dsh-factory` 服务（共享 Registry + Queue + HostServices 适配）；发现/注册 Creator | 不重复实现队列与状态机（都用 SDK 的 core） |
 
-## 包与依赖方向（2 个发布物）
+## 包与依赖方向（2 层，1 个发布物）
 
 ```
 @morning-start/dsh-factory                根包，DSH bundle，Host 行 `dsh-factory`（接线在批次 3）
-   └── @morning-start/dsh-factory-sdk     唯一库包（独立发布）
+   └── @morning-start/dsh-factory-sdk     唯一库包（private，暂不单独发布；构建后随插件 tarball 内置）
          ├─ ./contract   协议：类型 + 纯函数（validateManifest、qualifyKey…）+ 规则
          ├─ ./core       编排：ResourceQueue、CreatorRegistry、createCreatorContext
          ├─ ./testing    createMockContext + validateManifest
          ├─ ./common     公共能力：npm 发布 / 仓库 / 市场机制 / 隐私 / 规则引擎 / 模板 / fs
          └─ 根入口        defineCreatorPlugin（DSH 插件三面：name / Config / apply）
 
-第三方 Creator ──依赖──▶ @morning-start/dsh-factory-sdk
+第三方 Creator ──依赖──▶ @morning-start/dsh-factory-sdk（SDK 单独发布后才可从 npm 安装）
 ```
 
 契约仍是 SDK 里的一条显式子路径：只要协议层的第三方可以 `import type` 自 `./contract`，
@@ -79,12 +80,12 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 | 2.5 | 合并 contract + core 为 `@morning-start/dsh-factory-sdk`；新增 `defineCreatorPlugin` 托管/降级双路径 + 单测 | 完成（+5 项） |
 | 3 | 根包接 DSH：`createFactoryService` 提供 `dsh-factory` 服务、per-Creator HostServices、`ctx.inject` 反应式切换、真实 DSH sandbox 冒烟（smoke Creator，含无 `inject` 兜底） | 完成（共 62 项测试） |
 | 4 | 现有 Creator 试点：`dsh-plugin-creator` 接入 `defineCreatorPlugin`（工具/guard 改写、契约生成与 smoke 同步改）+ 有/无 factory 两个真实 sandbox 验证 | 完成（改动已并入 `creators/plugin-creator`，见 04） |
-| 4.5 | 两个参考 Creator **拆进根插件**：`creators/plugin-creator`、`creators/magpie-creator`，各自挂在自己的 preset（`dsh creator` / `magpie creator`），不覆盖官方预设；均走 `defineCreatorPlugin` 并做真实 sandbox 验证 | 完成（见 05） |
+| 4.5 | 两个参考 Creator **拆进根插件**：`creators/plugin-creator`、`creators/magpie-creator`，各自挂在自己的 preset（`DSH Creator` / `Magpie Creator`），不覆盖官方预设；均走 `defineCreatorPlugin` 并做真实 sandbox 验证 | 完成（见 05） |
 | 4.6 | SDK 拆出独立半：`workflow/*`、`infra/*`、`report` + 边界测试；creator lib 变 shim；`testing` 加 conformance 套件 | 完成（见 D-012） |
 | 4.7 | bundle scheme 参数化下沉 SDK（模板/预设/workflow 模板由 wrapper 注入）；magpie repo/privacy 并入 SDK；`dsh_project_check` 走 `createReport`、`dsh_plugin_check` 加 `creator:conformance` | 完成（见 D-014） |
 | 4.8 | 抽公共能力层 `common/*`：npm 发布、仓库、市场机制、隐私、规则引擎、模板与 fs；边界测试守公共层为叶子 | 完成（见 D-015） |
 | 4.9 | SDK 边界校正：DSH 专属 workflow 工具全部回到 `creators/plugin-creator/lib`，SDK 只留契约 / 编排 / common；删除 `./workflow/*`、`./infra/*` exports，creator 改为从 `common/*` 取通用机制 | 完成（见 D-016） |
-| 5 | 发布 SDK → factory（本次不发布） | 未开始 |
+| 5 | 发布插件（SDK 保持 private，随插件 tarball 内置；暂不单独发布 SDK） | 未开始 |
 
 ## v1 明确不做
 
@@ -107,4 +108,4 @@ export const { name, Config, inject, apply } = defineCreatorPlugin(creatorManife
 
 - 设计来源：对话导出 `.dsh-chat/exports/多Creator契约设计-20261223-2122.md`（不入库，仅本机参考）
 - 实现：`packages/sdk/src/`（`contract/`、`core/`、`dsh/`）、`packages/sdk/test/`
-- 内置 Creator 工具包在根 bundle 内：`creators/plugin-creator`（原 0.9.0 @ `59a7af8`，含试点 `33e4ad2` 的改动；preset `plugin-creator` / dsh creator）、`creators/magpie-creator`（原 0.5.2 @ `b854da0`；preset `magpie` / magpie creator）；`tmp/refs/` 的克隆已删除
+- 内置 Creator 工具包在根 bundle 内：`creators/plugin-creator`（原 0.9.0 @ `59a7af8`，含试点 `33e4ad2` 的改动；preset `plugin-creator` / DSH Creator）、`creators/magpie-creator`（原 0.5.2 @ `b854da0`；preset `magpie` / Magpie Creator）；`tmp/refs/` 的克隆已删除

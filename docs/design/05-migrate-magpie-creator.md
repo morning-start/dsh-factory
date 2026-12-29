@@ -2,7 +2,7 @@
 
 `@morning-start/dsh-magpie-creator`（原 v0.5.2，上游 `b854da0`）与 `dsh-plugin-creator` 一并拆进根插件
 `@morning-start/dsh-factory`（`creators/magpie-creator`），并和 `dsh-plugin-creator` 一样改成 `defineCreatorPlugin` 的 Creator；
-它保留原来的独立预设 `magpie creator`（见根 `cordis.patch.yml` 的 `preset-magpie`），不碰官方预设。
+它保留原来的独立预设 `Magpie Creator`（见根 `cordis.patch.yml` 的 `preset-magpie`），不碰官方预设。
 
 ## 改了什么
 
@@ -36,13 +36,13 @@
 - `dsh_plugin_check` 单独跑该目录（当时还在 `packages/`）：**0 fail, 22 pass, 1 warn**（`security:capabilities`：这包会写文件/跑命令，
   是它原本的静态提示，不是本次引入）。
 - 真实 DSH 0.3.0-rc.4 sandbox `factory-magpie`（装本仓库 `@morning-start/dsh-factory` + `link:` 这个 Creator）：
-  - host 启动无报错；UI 模式选择里出现 **magpie creator**（`preset-magpie`，被本包的 `cordis.patch.yml` 声明）。
+  - host 启动无报错；UI 模式选择里出现 **Magpie Creator**（`preset-magpie`，被本包的 `cordis.patch.yml` 声明）。
 - 在该模式的会话里让模型列出 `dsh.magpie-creator.` 前缀的工具：返回上面 7 个限定名，确认 Creator 经 factory 激活、
     工具注册在 magpie 预设作用域里。
   - 期间网关侧出现过 2 次与插件无关的模型调用报错（`AutoClaw (Zhipu) … 400 1210`、`not_found_error`）；重试后同一会话
     正常回复并列出 7 个工具，插件侧无报错。
-- 拆进根插件后（sandbox `factory-merged`，只 `link:` 根 bundle）：模式列表仍有 `magpie creator`；该模式会话问
-  `dsh.magpie-creator.` 前缀工具 → 同样 7 个；同一次 sandbox 里 `dsh creator` → 8 个 plugin-creator 工具，官方 `创造模式` → "没有"。
+- 拆进根插件后（sandbox `factory-merged`，只 `link:` 根 bundle）：模式列表仍有 `Magpie Creator`；该模式会话问
+  `dsh.magpie-creator.` 前缀工具 → 同样 7 个；同一次 sandbox 里 `DSH Creator` → 8 个 plugin-creator 工具，官方 `创造模式` → "没有"。
 
 ## 遗留
 

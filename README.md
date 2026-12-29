@@ -13,10 +13,10 @@ and config kept in that Creator's own Cordis scope.
 The same bundle ships two built-in Creator toolkits, each mounted in **its own preset**. Shipped presets
 (`创造模式`, `标准模式`, …) are not patched:
 
-- **`dsh creator`** (preset id `plugin-creator`) — the DSH plugin-development toolkit: 8 tools, 5 skills,
+- **`DSH Creator`** (preset id `plugin-creator`) — the DSH plugin-development toolkit: 8 tools, 5 skills,
   bundle templates, from [`creators/plugin-creator`](creators/plugin-creator) (originally
   `@morning-start/dsh-plugin-creator` 0.9.0).
-- **`magpie creator`** (preset id `magpie`) — the Magpie plugin-development toolkit: 7 tools, 9 skills, templates,
+- **`Magpie Creator`** (preset id `magpie`) — the Magpie plugin-development toolkit: 7 tools, 9 skills, templates,
   from [`creators/magpie-creator`](creators/magpie-creator) (originally `@morning-start/dsh-magpie-creator` 0.5.2).
 
 Both toolkits register through `defineCreatorPlugin`: with this bundle installed they share the factory's queue and
@@ -26,10 +26,11 @@ registry; without it each runs its own local runtime.
 
 This repository is a pnpm workspace: the DSH factory bundle is the root package (the single plugin),
 `packages/sdk` is the shared library, and the built-in Creator toolkits live inside the root bundle under
-`creators/`.
+`creators/`. The SDK stays a separate workspace package at the source level, but it is currently **private**:
+the release builds it and packs it inside the plugin tarball instead of publishing it on its own.
 
 - root — `@morning-start/dsh-factory`: `index.js` (Host plugin, mounts the `dsh-factory` service),
-  `cordis.patch.yml` (the Host row + the two preset declarations `dsh creator` and `magpie creator`),
+  `cordis.patch.yml` (the Host row + the two preset declarations `DSH Creator` and `Magpie Creator`),
   `creators/plugin-creator` and `creators/magpie-creator` (tools, skills, templates, lib, tests, docs),
   and `skills/` (the shared public `npm-publish` skill used by both presets).
 - `packages/sdk` — `@morning-start/dsh-factory-sdk`: one package with a hosted
@@ -143,22 +144,24 @@ there.
 
 The flow is fixed, and the workflow that implements it ships in this project:
 
-This repository has two independently versioned packages, and `.github/workflows/release.yml` publishes them from two jobs:
+This repository keeps two layers, but currently publishes only the plugin: `@morning-start/dsh-factory`.
+`@morning-start/dsh-factory-sdk` is marked `private: true` and never appears on npm by itself. The root manifest
+still depends on the workspace SDK and lists it in `bundleDependencies`; `pnpm pack` therefore puts the private,
+built SDK under `node_modules/` inside the plugin tarball. Installing the plugin needs no separately published SDK.
 
-| Package | Version file | Tag | Job |
-|---|---|---|---|
-| `@morning-start/dsh-factory-sdk` | `packages/sdk/package.json` | `sdk-v<sdk version>` | `publish-sdk` |
-| `@morning-start/dsh-factory` | `package.json` | `v<plugin version>` | `release` |
-
-1. **Move the version** in the package being released. For the root package, with `@morning-start/dsh-plugin-creator` installed,
+1. **Move the version** in the plugin (`package.json`). With `@morning-start/dsh-plugin-creator` installed,
    `dsh_plugin_release { action: 'version', path: '<this directory>', part: 'patch' }`
-   bumps it and prints the rest, so the JSON shape stays npm's. For the SDK, bump `packages/sdk/package.json` (for example `node skills/npm-publish/scripts/npm-publish.mjs version packages/sdk patch`).
+   bumps it and prints the rest, so the JSON shape stays npm's.
 2. **Commit** the version change.
-3. **Tag it**: `git tag v<plugin version>` for the root package, or `git tag sdk-v<sdk version>` for the SDK.
+3. **Tag it**: `git tag v<plugin version>`.
 4. **Push**: `git push origin HEAD && git push origin <tag>`.
-5. **CI publishes**: the tag selects one job; the version check, pack/publish and (for the plugin tag) GitHub Release run from `release.yml`.
+5. **CI publishes**: `.github/workflows/release.yml` checks the tag against `package.json`, installs dependencies,
+   builds the private SDK, packs the plugin, verifies the SDK is in the tarball, publishes the plugin to npm and
+   creates the GitHub Release.
 
-If both versions change, publish the SDK first (`sdk-v*`), wait for it to appear on npm, then publish the plugin (`v*`). The plugin's `workspace:^` SDK dependency is rewritten to the current SDK version when the plugin is packed.
+The SDK keeps its own version in `packages/sdk/package.json` for development, but while it is private there is no
+SDK tag or publish job. Publishing the SDK later is a separate decision: remove `private`, add a dedicated tag/job,
+and move plugin consumers back to a normal registry dependency.
 
 Nothing is published from your machine, so there is no `npm publish` to
 misremember and no local build to reproduce.
@@ -180,6 +183,7 @@ starts one step earlier — once:
 
 ```
 npm login                                            # or NODE_AUTH_TOKEN in the environment
+pnpm install && pnpm run build                       # make the private SDK's built dist available to the pack
 node <@morning-start/dsh-plugin-creator>/scripts/release.mjs check .
 node <@morning-start/dsh-plugin-creator>/scripts/release.mjs publish . --yes   # no provenance; unavoidable
 # then: npmjs.com -> Settings -> Trusted Publisher, workflow filename release.yml
